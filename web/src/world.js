@@ -1,5 +1,6 @@
 import * as T from 'three';
 
+import {campusSurfaces} from './motion.js';
 import {daylight} from './daylight.js';
 
 // The binary stores positions relative to each mesh, plus a colour per vertex.
@@ -17,9 +18,24 @@ export async function loadWorld(progress){
   c.enqueue(b);
  }})).pipeThrough(new DecompressionStream('gzip'));
  const data=await new Response(stream).arrayBuffer();
- const [magic,count,side,factor]=new Uint32Array(data,0,4);
+ const {group,passable}=decodeCampus(data,material);
+ const world=new T.Scene();
+ // Supplemental shading for unmapped foliage, glazing bars and distant geometry.
+ const hemi=new T.HemisphereLight(0xdeeefe,0xd4c3b9,1.78);
+ const sun=new T.DirectionalLight(0xfff5e7,4.38);
+ sun.position.set(-72,182,172);sun.castShadow=true;
+ const c=sun.shadow.camera;c.left=c.bottom=-151;c.right=c.top=151;c.near=2;c.far=520;c.updateProjectionMatrix();
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.00022;
+ world.add(group,hemi,sun,dome);
+ return {world,passable,reflect};
+}
+
+
+export function decodeCampus(data,material){
+ const [magic,count,side]=new Uint32Array(data,0,4);
  if(magic!==0x36484358||count>500||side>4096)throw Error('Invalid model');
- const mask=new Uint8Array(data,16,side*side);
+ const surfaces=campusSurfaces();
+ // Skip the legacy ground mask. Camera travel now uses the 3D surfaces.
  let off=16+side*side;
  const group=new T.Group();
  const rgb=new Float32Array(256);
@@ -39,6 +55,7 @@ export async function loadWorld(progress){
    for(let j=0;j<3;j++)col[3*i+j]=Math.round(255*rgb[colors[4*i+j]]);
    shin[i]=colors[4*i+3];
   }
+  surfaces.add(pos,ix,shin);
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.BufferAttribute(pos,3));
   geom.setAttribute('color',new T.BufferAttribute(col,3,true));
@@ -49,17 +66,5 @@ export async function loadWorld(progress){
   mesh.castShadow=w<250&&h<250;mesh.receiveShadow=true;group.add(mesh);
  }
  if(off!==data.byteLength)throw Error('Incomplete model');
- const world=new T.Scene();
- // Supplemental shading for unmapped foliage, glazing bars and distant geometry.
- const hemi=new T.HemisphereLight(0xdeeefe,0xd4c3b9,1.78);
- const sun=new T.DirectionalLight(0xfff5e7,4.38);
- sun.position.set(-72,182,172);sun.castShadow=true;
- const c=sun.shadow.camera;c.left=c.bottom=-151;c.right=c.top=151;c.near=2;c.far=520;c.updateProjectionMatrix();
- sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.00022;
- world.add(group,hemi,sun,dome);
- function passable(x,y){
-  if(x<-109||x>105||y<-122||y>120)return false;
-  return mask[Math.floor(side*.5+y*factor)*side+Math.floor(side*.5+x*factor)]===0;
- }
- return {world,passable,reflect};
+ return {group,passable:surfaces.canEnter};
 }

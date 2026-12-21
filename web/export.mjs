@@ -6,7 +6,7 @@ import path from 'node:path';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const dest=path.resolve(here,'../build/site');
 const places=JSON.parse(fs.readFileSync(path.join(here,'places.json'),'utf8'));
-const names=['index.html','viewer.js','ui.css','three-license.txt','tour.mp4','icon.svg','world/campus.xh','world/agx.rgb','world/floor.webp','world/walls.webp','world/daylight.webp'];
+const names=['index.html','viewer.js','ui.css','three-license.txt','tour.mp4','icon.svg','art/school-header.png','world/campus.xh','world/agx.rgb','world/floor.webp','world/walls.webp','world/daylight.webp'];
 for(const {id} of places) {
  if(!/^[a-z0-9-]+$/.test(id))throw new Error('Invalid place ID');
  names.push('art/'+id+'.jpg','world/'+id+'.jpg');

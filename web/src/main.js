@@ -1,5 +1,6 @@
 import * as T from 'three';
 import places from '../places.json';
+import {moveEye} from './motion.js';
 import {loadWorld} from './world.js';
 const $=s=>document.getElementById(s);
 const glyph={
@@ -179,7 +180,7 @@ async function go(index,forcePano=false){
  const serial=++loadSerial,pt=places[index];
  stop();clearNotice();
  if(forcePano){release();walk=false}
- canvas.setAttribute('aria-label',walk?'第一人称。点击锁定鼠标，WASD 移动，Esc 释放。':'校园全景。拖动转向，滚轮缩放。');
+ canvas.setAttribute('aria-label',walk?'第一人称。W 沿准星方向前进，S 后退，A、D 平移，Shift 加速，Esc 释放鼠标。':'校园全景。拖动转向，滚轮缩放。');
  if(walk){
   getPhoto(pt.id).then(im=>{
    if(serial!==loadSerial||!walk)return;
@@ -248,24 +249,13 @@ stick.onpointermove=e=>{if(stickPointer===e.pointerId)steer(e)};
 function rest(){stickPointer=null;joy.x=joy.y=0;stick.firstElementChild.style.transform='none'}
 stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=rest;
 function stop(){pressed.clear();fingers.clear();rest();previous=0}
-function move(dt){
- const k=(a,b)=>+(pressed.has(a)||pressed.has(b));
- let dx=k('d','arrowright')-k('a','arrowleft')+joy.x,dy=k('w','arrowup')-k('s','arrowdown')+joy.y;
- const len=Math.hypot(dx,dy);if(len<.06)return false;
- const speed=dt*(pressed.has('shift')?6.5:3.65)/Math.max(1,len),cx=Math.cos(yaw),sx=Math.sin(yaw);
- const xx=(dx*cx+dy*sx)*speed,yy=(dy*cx-dx*sx)*speed,m=Math.ceil(speed/.08);
- for(let i=0;i<m;i++){
-  if(world.passable(eye[0]+xx/m,eye[1]))eye[0]+=xx/m;
-  if(world.passable(eye[0],eye[1]+yy/m))eye[1]+=yy/m;
- }
- return true;
-}
 function draw(ms){
  raf=0;const dt=previous?Math.min(.06,(ms-previous)/1000):.016;previous=ms;
- const active=walk&&move(dt);
+ cam.rotation.set(pitch,-yaw,0,'YXZ');
+ const active=walk&&moveEye(eye,cam.quaternion,pressed,joy,dt,world.passable);
  if(dirty||active){
   cam.position.set(walk?eye[0]:0,walk?eye[2]:0,walk?-eye[1]:0);
-  cam.fov=fov;cam.rotation.set(pitch,-yaw,0,'YXZ');cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld();
   if(renderer&&(walk||photo))renderer.render(walk?world.world:panoScene,cam);
   else if(!renderer)render2d();
   if(photo)moveAnchor();
@@ -273,16 +263,20 @@ function draw(ms){
  }
  if(active)schedule();else previous=0;
 }
+// Physical key codes also work while a Chinese input method is active.
+function moveKey(e){
+ return ['KeyW','KeyA','KeyS','KeyD'].includes(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase();
+}
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
- const key=e.key.toLowerCase();
+ const key=moveKey(e);
  if(captured()&&key==='escape'){release();stop();return}
  if(captured()&&key==='tab'){e.preventDefault();release();return}
  if(!walk&&['arrowleft','arrowright'].includes(key)){e.preventDefault();go((selected+(key==='arrowright'?1:-1)+places.length)%places.length);return}
- if(key==='r')$('reset').click();
- if(walk&&['w','a','s','d','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(key)){e.preventDefault();pressed.add(key);schedule()}
+ if(!walk&&key==='r')$('reset').click();
+ if(walk&&['w','a','s','d','shift'].includes(key)){e.preventDefault();pressed.add(key);schedule()}
 });
-window.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));
+window.addEventListener('keyup',e=>pressed.delete(moveKey(e)));
 window.addEventListener('blur',()=>{stop();release()});
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{resize();refreshAnchor()},66)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();release();$('movie').pause()}else schedule()});

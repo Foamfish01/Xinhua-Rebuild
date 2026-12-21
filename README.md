@@ -10,7 +10,7 @@
 
 - **Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
 - **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
-- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑使用鼠标转头，WASD 或方向键移动，Shift 快走，R 回到出发点。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
+- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑上移动鼠标转头，W 沿准星方向前进，S 反向后退，A 和 D 沿视野左右平移。抬头或低头再按 W 就能改变高度，按住 Shift 加速。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
 
 ```sh
 git lfs install
@@ -78,7 +78,7 @@ node tools/release.mjs --images
 
 自由行走由 Three.js 在 WebGL 2 中绘制，直接读取 Blender 导出的几何。Cycles 烘焙地面和主要墙面的直射光与间接光，玻璃使用所在地点的全景近似反射。WebGL 着色器通过从同一场景导出的 AgX 色彩查找表显示结果。全景按机位打光，行走时全校使用统一的光照方向。烘焙过程不保存改动到原始 `.blend`。墙面展开结果位于 `build/light/mapping.npz`，导出几何时需要用与当前模型匹配的同一份结果。
 
-`world/campus.xh` 是按网格量化、gzip 压缩的浏览器资源，包含简化的墙面检测数据。格式的写入和读取分别在 `tools/export_web.py` 与 `web/src/world.js`。自由行走仅覆盖室外部分，未模拟完整的台阶、室内和角色碰撞。请以全景判断材质，实时画面对树木、砖墙和玻璃做了简化。门内视频使用本轮天井重建时的版本，其他楼的最终细节以主模型为准。
+`world/campus.xh` 是按网格量化、gzip 压缩的浏览器资源。网页使用 `web/src/motion.js` 检测视点与三维表面的距离，可从上方越过低墙。格式的写入和读取分别在 `tools/export_web.py` 与 `web/src/world.js`。自由行走仅覆盖室外部分，未模拟完整的台阶、室内和角色碰撞。请以全景判断材质，实时画面对树木、砖墙和玻璃做了简化。门内视频使用本轮天井重建时的版本，其他楼的最终细节以主模型为准。
 
 `tools/portable.py` 与 `tools/release.mjs` 对发布副本就地清理路径元数据，勿直接对工作原件运行。视频重新渲染可使用 `tools/render_walk5.py`，它读取本轮生成的 `build/v5`，并跳过 `tools/walk5` 里已存在的帧。发布前用 FFmpeg 将新渲染的 552 帧编码为 24 fps 的 H.264 视频，替换 `web/tour.mp4`，再执行网站构建。
 
@@ -87,5 +87,6 @@ node tools/release.mjs --images
 - 本项目原创代码采用 [MIT 许可证](LICENSE)。
 - Foamfish01 及本项目贡献者创作的建筑模型、场景和渲染作品按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 分享。使用时请标明项目名称、作者、仓库链接、许可并说明改动。
 - 校园轮廓数据见 [OpenStreetMap](https://www.openstreetmap.org/way/1008794738)。© OpenStreetMap contributors，[ODbL 1.0](https://www.openstreetmap.org/copyright)。`tools/campus-data.json` 所含地图数据沿用该许可。
+- 网页左上角的校徽取自[天津市新华中学官网](https://xhzx.tj.edu.cn/)的[页眉原图](https://xhzx.tj.edu.cn/images/logo.png)，仅作校名识别，校徽与页眉不在本项目开放许可范围内。
 - 三维显示使用 [Three.js](licenses/three.txt)。学校名称、标志及其他第三方权利归各自权利人。原始视频、参考照片、本机字体、个人配置均未分发。
 - 外观另参考[教学楼内院照片](https://www.125school.com/xuexiao37/tuji/204.html)和[圣功楼照片](https://tj.sina.cn/news/2021-03-18/detail-ikkntiam4601032.d.html)。本项目与校方无隶属或代言关系。

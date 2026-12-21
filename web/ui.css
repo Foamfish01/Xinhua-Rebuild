@@ -12,7 +12,10 @@ button,nav,.modes,.actions{pointer-events:auto}
 header{top:max(26px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem}
 .brand,.actions,.modes,.buttons,.caption,.modalhead,footer,.filmfoot{display:flex;align-items:center}
 .brand{gap:12px;text-shadow:0 1px 7px #0006}
-.brand svg{width:52px;height:46px;filter:drop-shadow(0 1px 5px #0003)}.brand b,h1,h2{font-family:"Songti SC","Source Han Serif SC","STSong","Noto Serif CJK SC","SimSun",serif}
+/* The leftmost 53 × 49 px of the school's header contain the shield. */
+.crest{display:block;width:53px;aspect-ratio:53/49;overflow:hidden;flex:none;filter:drop-shadow(0 1px 3px #07152175)}
+.crest img{display:block;height:100%;width:auto;max-width:none}
+.brand b,h1,h2{font-family:"Songti SC","Source Han Serif SC","STSong","Noto Serif CJK SC","SimSun",serif}
 .brand b{font-size:clamp(20px,1.65vw,28px);font-weight:700;letter-spacing:.09em;white-space:nowrap}
 .brand small{display:block;font-size:.79rem;line-height:1.55;margin-top:4px;letter-spacing:.08em;color:#f1fffe}
 .glass{border:1px solid #fff4;background:var(--glass);box-shadow:0 4px 20px #00161c12;backdrop-filter:blur(19px) saturate(123%);-webkit-backdrop-filter:blur(19px) saturate(123%)}
@@ -56,15 +59,18 @@ dialog::backdrop{background:#031820bf;backdrop-filter:blur(5px)}h2{font-weight:7
 .modalhead button{background:#092e350d}.modalhead button:hover{background:#092e3522}
 dt{margin:18px 0 5px;font-weight:650;display:flex;align-items:center;gap:9px;color:#09695c}
 dd{line-height:1.7}dialog p{font-size:.91rem;line-height:1.64;margin:20px 0 14px;padding-top:16px;border-top:1px solid #08202f25;color:#486069}
+#guide .contribution{font-size:.92rem;line-height:1.8;margin:16px 0 0;padding-top:13px;color:#334f57}
+.contribution a{color:#086956;font-weight:650;white-space:nowrap}
+.contribution a:hover{color:#034238}
 footer{gap:8px 16px;flex-wrap:wrap}footer a{font-size:.84rem;color:#075e57}#film{width:min(90vw,1080px);padding:16px;background:#0c222b;color:white}
 #film .modalhead{padding:0 6px 10px}#film h2{font-size:1.42rem}
 #film video{display:block;width:100%;aspect-ratio:16/9;max-height:65dvh;background:#020809}
 .filmfoot{font-size:.88rem;color:#d0e1e2;padding:11px 4px 0}.filmfoot button{font-size:.94rem;color:var(--tide);min-height:38px}
 noscript{background:#0d303f;display:block;position:absolute;top:45%;padding:16px;width:100%;text-align:center}
-@media(max-width:1020px){#spots button{flex-basis:113px}.modes button{padding:0 14px}.brand svg{width:42px}.brand{gap:8px}}
+@media(max-width:1020px){#spots button{flex-basis:113px}.modes button{padding:0 14px}.crest{width:46px}.brand{gap:8px}}
 @media(max-width:790px){:root{--foot:max(18px,env(safe-area-inset-bottom));--edge:16px}
  header{top:max(16px,env(safe-area-inset-top));grid-template-columns:1fr auto;gap:15px 5px}.modes{grid-row:2;grid-column:1/-1;margin:auto;padding:4px}.modes button{height:34px;font-size:.89rem;padding:0 14px}.modes svg{width:18px}
- .brand b{font-size:1.16rem}.brand small{font-size:.75rem;margin-top:2px}.brand svg{width:39px;height:35px}
+ .brand b{font-size:1.16rem}.brand small{font-size:.75rem;margin-top:2px}.crest{width:40px}
  .actions,.buttons{gap:7px}.round,#tour{width:40px;height:40px}#tour{width:auto;padding:0 14px;font-size:.875rem}#tour span{display:none}
  .caption{gap:6px;padding:0}.place{min-width:0}h1{font-size:clamp(1.65rem,7vw,2.6rem)}
  #status{font-size:.8125rem;gap:5px;margin-top:3px}#status svg{display:none}
@@ -77,13 +83,13 @@ noscript{background:#0d303f;display:block;position:absolute;top:45%;padding:16px
  dialog{padding:20px}
 }
 @media(max-width:385px){#tour{padding:0 11px;font-size:.825rem}#status{font-size:.76rem}.brand b{font-size:1.05rem}#spots button{flex-basis:94px}.caption h1{font-size:1.49rem}}
-@media(max-height:540px){:root{--foot:10px;--edge:14px}header{top:10px;grid-template-columns:1fr auto 1fr}.brand svg{display:none}.brand small,#status{display:none}.brand b{font-size:16px}.modes{grid-column:2;grid-row:1}.modes button{height:30px;padding:0 11px;font-size:.85rem}.modes svg{display:none}h1{font-size:1.6rem}#spots{margin-top:4px}#spots button{height:52px;flex-basis:91px}#spots span{font-size:13px}#tools button{height:32px}#tools{top:43%}.round,#tour{height:36px}.round{width:36px}#stick{bottom:59px}#film video{max-height:57dvh}.filmfoot{padding-top:2px}}
+@media(max-height:540px){:root{--foot:10px;--edge:14px}header{top:10px;grid-template-columns:1fr auto 1fr}.crest{width:30px}.brand small,#status{display:none}.brand b{font-size:16px}.modes{grid-column:2;grid-row:1}.modes button{height:30px;padding:0 11px;font-size:.85rem}.modes svg{display:none}h1{font-size:1.6rem}#spots{margin-top:4px}#spots button{height:52px;flex-basis:91px}#spots span{font-size:13px}#tools button{height:32px}#tools{top:43%}.round,#tour{height:36px}.round{width:36px}#stick{bottom:59px}#film video{max-height:57dvh}.filmfoot{padding-top:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 body.walking:has(#spots:not([hidden])) #stick{bottom:calc(212px + var(--foot))}
 @media(max-width:790px){body.walking:has(#spots:not([hidden])) #stick{bottom:calc(153px + var(--foot))}}
 @media(max-height:540px){body.walking:has(#spots:not([hidden])) #stick{bottom:118px}#stick{width:78px;height:78px}#stick div{width:32px;height:32px}}
-@media(max-width:350px){.brand svg{display:none}header{gap:8px 4px}.buttons{gap:4px}#tour{font-size:.78rem;padding:0 9px}.buttons .round{width:33px;height:33px}.place h1{font-size:1.31rem}}
+@media(max-width:350px){.crest{width:30px}header{gap:8px 4px}.buttons{gap:4px}#tour{font-size:.78rem;padding:0 9px}.buttons .round{width:33px;height:33px}.place h1{font-size:1.31rem}}
 
 /* Give the architecture the entire frame when the mouse controls the camera. */
 #reticle,#controlsHint{display:none;position:absolute;pointer-events:none;left:50%;transform:translate(-50%,-50%)}
@@ -96,4 +102,7 @@ body.walking:has(#spots:not([hidden])) #stick{bottom:calc(212px + var(--foot))}
 .locked.walking #controlsHint{display:block;bottom:4%;padding:10px 18px;border-radius:24px;background:var(--glass);text-align:center;font-size:.9rem;width:max-content;max-width:90%;animation:quiet 5.5s forwards}
 @keyframes quiet{0%,70%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.locked.walking #controlsHint{animation-timing-function:steps(1,end)}}
-@media(pointer:coarse){.walking #tools{display:none}.walking #reticle{transform:translate(-50%,-50%) scale(.78)}}
+.walking #tools{display:none}
+@media(pointer:coarse){.walking #reticle{transform:translate(-50%,-50%) scale(.78)}}
+@media(max-width:370px){#guide .contribution{font-size:.8rem}.brand{gap:5px}}
+@media(max-height:540px) and (max-width:610px){.brand b{display:none}}

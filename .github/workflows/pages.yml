@@ -27,6 +27,7 @@ jobs:
         working-directory: web
         run: |
           npm ci
+          node --test test/motion.test.js
           npm run build:site
       - uses: actions/upload-pages-artifact@v4
         with:
