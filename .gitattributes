@@ -1,0 +1,8 @@
+* text=auto
+*.blend binary
+*.jpg binary
+*.png binary
+*.xh binary
+*.mp4 binary
+*.fbx binary
+Unity/Assets/Campus/Campus.fbx filter=lfs diff=lfs merge=lfs -text

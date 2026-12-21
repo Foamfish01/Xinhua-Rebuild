@@ -1,0 +1,44 @@
+# Xinhua-Rebuild
+
+天津市新华中学校园的非官方三维复原。可从正门走进架空廊，右转后看到教学楼天井，也可以查看实验楼、扇形楼、新华楼、体育馆和圣功楼的外观。基于不同时期的画面估建，楼间距、窗列、屋顶及周边街区存在偏差，请勿用作测绘、导航或校方资料。
+
+## 打开工程
+
+- **Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
+- **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
+- **浏览器**　网页和三维资源放在 `web/`。公开预览和本地运行方式随网站版本更新。
+
+```sh
+git lfs install
+git clone https://github.com/Foamfish01/Xinhua-Rebuild.git
+cd Xinhua-Rebuild
+git lfs pull
+```
+
+大文件 `Unity/Assets/Campus/Campus.fbx` 使用 Git LFS。只用 Blender 时可以直接下载两个 .blend 文件。
+
+## 建模与复核
+
+生成脚本位于 `tools/`。已保存的模型可直接打开。仅在重新生成中文立体字时需要本机中文字体。Windows 默认查找楷体，其他环境将 `XINHUA_FONT` 指向有权使用的中文 TTF。字体文件未随仓库分发。
+
+从仓库根目录运行下列命令。输出在 `build/v5/` 和 `tools/stage5/`。去掉第一条命令末尾的 `-- --model-only` 可一并渲染对照机位。重新生成的文件与已发布的 Blender、Unity 素材分开，替换前请复核。
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/site_v5.py -- --model-only
+blender -b --factory-startup --python-exit-code 1 -P tools/walk5.py
+blender -b --factory-startup --python-exit-code 1 -P tools/check_walk5.py
+blender -b --factory-startup --python-exit-code 1 -P tools/validate_v5.py
+blender -b --factory-startup --python-exit-code 1 -P tools/detail_v5.py
+blender -b --factory-startup --python-exit-code 1 -P tools/test_flights5.py
+python tools/verify_cameras5.py
+```
+
+`tools/v5.json` 存放 18 个机位的拟合结果与 326 个手工参考点。另有 40 个地面参照点。若要重算机位，先在系统 Python 安装 NumPy、SciPy，再运行 `tools/fit5.py` 和 `tools/ground5.py`。图像偏差用于检查拟合，不能代替现场尺寸。预设漫游路线按 553 个时刻、三处水平位置、四种高度检查障碍。自由相机没有完整的角色物理系统。
+
+## 许可和来源
+
+- 本项目原创代码采用 [MIT 许可证](LICENSE)。
+- Foamfish01 及本项目贡献者创作的建筑模型、场景和渲染作品按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 分享。使用时请标明项目名称、作者、仓库链接、许可并说明改动。
+- 校园轮廓数据见 [OpenStreetMap](https://www.openstreetmap.org/way/1008794738)。© OpenStreetMap contributors，[ODbL 1.0](https://www.openstreetmap.org/copyright)。`tools/campus-data.json` 所含地图数据沿用该许可。
+- 三维显示使用 [Three.js](licenses/three.txt)。学校名称、标志及其他第三方权利归各自权利人。原始视频、参考照片、本机字体、个人配置均未分发。
+- 外观另参考[教学楼内院照片](https://www.125school.com/xuexiao37/tuji/204.html)和[圣功楼照片](https://tj.sina.cn/news/2021-03-18/detail-ikkntiam4601032.d.html)。本项目与校方无隶属或代言关系。
