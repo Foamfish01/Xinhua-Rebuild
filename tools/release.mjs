@@ -19,8 +19,8 @@ function dropImageMetadata(file){
  const out=Buffer.concat(blocks);
  if(out.length!==a.length)fs.writeFileSync(file,out);
 }
-for(const name of fs.readdirSync(root+'/web/world')){
- if(name.endsWith('.jpg'))dropImageMetadata(root+'/web/world/'+name);
+for(const dir of ['art','world'])for(const name of fs.readdirSync(root+'/web/'+dir)){
+ if(name.endsWith('.jpg'))dropImageMetadata(root+'/web/'+dir+'/'+name);
 }
 if(process.argv.includes('--images'))process.exit(0);
 for(const name of ['Campus','Shenggong']){

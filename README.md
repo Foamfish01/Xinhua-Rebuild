@@ -1,12 +1,16 @@
 # Xinhua-Rebuild
 
+[在线漫游](https://xinhua-campus-walk.foamfish01.chatgpt.site/) · [教学楼天井](https://xinhua-campus-walk.foamfish01.chatgpt.site/#court) · [圣功楼](https://xinhua-campus-walk.foamfish01.chatgpt.site/#historic) · [反馈模型偏差](https://github.com/Foamfish01/Xinhua-Rebuild/issues)
+
+![校园复原鸟瞰](web/art/bird.jpg)
+
 天津市新华中学校园的非官方三维复原。可从正门走进架空廊，右转后看到教学楼天井，也可以查看实验楼、扇形楼、新华楼、体育馆和圣功楼的外观。基于不同时期的画面估建，楼间距、窗列、屋顶及周边街区存在偏差，请勿用作测绘、导航或校方资料。
 
 ## 打开工程
 
 - **Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
 - **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
-- **浏览器**　网页和三维资源放在 `web/`。公开预览和本地运行方式随网站版本更新。
+- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。自由行走使用实时模型，电脑用 WASD 或方向键移动，触屏用摇杆。按 R 回到出发点。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
 
 ```sh
 git lfs install
@@ -34,6 +38,40 @@ python tools/verify_cameras5.py
 ```
 
 `tools/v5.json` 存放 18 个机位的拟合结果与 326 个手工参考点。另有 40 个地面参照点。若要重算机位，先在系统 Python 安装 NumPy、SciPy，再运行 `tools/fit5.py` 和 `tools/ground5.py`。图像偏差用于检查拟合，不能代替现场尺寸。预设漫游路线按 553 个时刻、三处水平位置、四种高度检查障碍。自由相机没有完整的角色物理系统。
+
+## 运行与更新网站
+
+仓库自带构建好的网页，打开本地 HTTP 服务即可运行。只运行网页时不需要 Unity、Blender 或 Git LFS。
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1 --directory web
+```
+
+浏览器访问 `http://127.0.0.1:8080`。如修改 `web/src` 或 `web/places.json`，用 Node.js 22 或 24 重新构建。
+
+```sh
+cd web
+npm ci
+npm run build:site
+```
+
+网站只需要部署 `build/site` 里的静态资源。当前公开版用 Sites 托管，GitHub 保存源码。提交到 main 后，网站仍需单独发布。更新网站时使用原站点，保留同一访问地址。
+
+### 从 Blender 更新资源
+
+下列命令从仓库根目录读取 `Blender/XinhuaCampus.blend` 且会更新 `web` 里的生成文件。建议先生成草稿，查看 `build/test`，再渲染正式全景。可在 `--` 后指定一个地点，例如 `gate`。全景和缩略图应同时更新。
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/panoramas.py -- --test
+blender -b --factory-startup --python-exit-code 1 -P tools/panoramas.py
+blender -b --factory-startup --python-exit-code 1 -P tools/cards.py
+blender -b --factory-startup --python-exit-code 1 -P tools/export_web.py
+node tools/release.mjs --images
+```
+
+`world/campus.xh` 是按网格量化、gzip 压缩的浏览器资源，包含简化的墙面检测数据。格式的写入和读取分别在 `tools/export_web.py` 与 `web/src/world.js`。自由行走仅覆盖室外部分，未模拟完整的台阶、室内和角色碰撞。请以全景判断材质，实时画面对树木、砖墙和玻璃做了简化。门内视频使用本轮天井重建时的版本，其他楼的最终细节以主模型为准。
+
+`tools/portable.py` 与 `tools/release.mjs` 对发布副本就地清理路径元数据，勿直接对工作原件运行。视频重新渲染可使用 `tools/render_walk5.py`，它读取本轮生成的 `build/v5`，并跳过 `tools/walk5` 里已存在的帧。发布前用 FFmpeg 将新渲染的 552 帧编码为 24 fps 的 H.264 视频，替换 `web/tour.mp4`，再执行网站构建。
 
 ## 许可和来源
 
