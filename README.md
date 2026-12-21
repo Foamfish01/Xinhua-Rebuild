@@ -1,6 +1,6 @@
 # Xinhua-Rebuild
 
-[在线漫游](https://xinhua-campus-walk.foamfish01.chatgpt.site/) · [教学楼天井](https://xinhua-campus-walk.foamfish01.chatgpt.site/#court) · [圣功楼](https://xinhua-campus-walk.foamfish01.chatgpt.site/#historic) · [反馈模型偏差](https://github.com/Foamfish01/Xinhua-Rebuild/issues)
+[在线漫游](https://foamfish01.github.io/Xinhua-Rebuild/) · [教学楼天井](https://foamfish01.github.io/Xinhua-Rebuild/#court) · [圣功楼](https://foamfish01.github.io/Xinhua-Rebuild/#historic) · [反馈模型偏差](https://github.com/Foamfish01/Xinhua-Rebuild/issues)
 
 ![校园复原鸟瞰](web/art/bird.jpg)
 
@@ -10,7 +10,7 @@
 
 - **Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
 - **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
-- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。自由行走使用实时模型，电脑用 WASD 或方向键移动，触屏用摇杆。按 R 回到出发点。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
+- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑使用鼠标转头，WASD 或方向键移动，Shift 快走，R 回到出发点。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
 
 ```sh
 git lfs install
@@ -55,9 +55,13 @@ npm ci
 npm run build:site
 ```
 
-网站只需要部署 `build/site` 里的静态资源。当前公开版用 Sites 托管，GitHub 保存源码。提交到 main 后，网站仍需单独发布。更新网站时使用原站点，保留同一访问地址。
+每次推送到 `main` 都会触发 [GitHub Actions](https://github.com/Foamfish01/Xinhua-Rebuild/actions/workflows/pages.yml) 构建并发布到 [GitHub Pages](https://foamfish01.github.io/Xinhua-Rebuild/)。工作流只取网页及其静态资源，使用 Node.js 24 构建 `build/site`。访问网站无需登录，脚本、模型、光照数据和全景均从本站加载。自由行走第一次加载约需 18 MB，电脑开启鼠标锁定后可按 Esc 释放。
+
+如自行部署，可将 `build/site` 放到任意静态网站的子目录。Fork 后使用 GitHub Pages 时，将仓库的 Pages 来源选为 GitHub Actions 后运行 Publish campus tour。
 
 ### 从 Blender 更新资源
+
+自动部署使用已导出的网页资源。修改 Blender 工程后，请先重新导出受影响的资源，再把网页资源和模型一起提交。Blender 部分使用 5.3，外部 Python 环境需要 NumPy、Pillow 和 opencv-python。
 
 下列命令从仓库根目录读取 `Blender/XinhuaCampus.blend` 且会更新 `web` 里的生成文件。建议先生成草稿，查看 `build/test`，再渲染正式全景。可在 `--` 后指定一个地点，例如 `gate`。全景和缩略图应同时更新。
 
@@ -65,9 +69,14 @@ npm run build:site
 blender -b --factory-startup --python-exit-code 1 -P tools/panoramas.py -- --test
 blender -b --factory-startup --python-exit-code 1 -P tools/panoramas.py
 blender -b --factory-startup --python-exit-code 1 -P tools/cards.py
+blender -b --factory-startup --python-exit-code 1 -P tools/panoramas.py -- sky
+blender -b --factory-startup --python-exit-code 1 -P tools/bake_light.py
+python tools/pack_light.py
 blender -b --factory-startup --python-exit-code 1 -P tools/export_web.py
 node tools/release.mjs --images
 ```
+
+自由行走由 Three.js 在 WebGL 2 中绘制，直接读取 Blender 导出的几何。Cycles 烘焙地面和主要墙面的直射光与间接光，玻璃使用所在地点的全景近似反射。WebGL 着色器通过从同一场景导出的 AgX 色彩查找表显示结果。全景按机位打光，行走时全校使用统一的光照方向。烘焙过程不保存改动到原始 `.blend`。墙面展开结果位于 `build/light/mapping.npz`，导出几何时需要用与当前模型匹配的同一份结果。
 
 `world/campus.xh` 是按网格量化、gzip 压缩的浏览器资源，包含简化的墙面检测数据。格式的写入和读取分别在 `tools/export_web.py` 与 `web/src/world.js`。自由行走仅覆盖室外部分，未模拟完整的台阶、室内和角色碰撞。请以全景判断材质，实时画面对树木、砖墙和玻璃做了简化。门内视频使用本轮天井重建时的版本，其他楼的最终细节以主模型为准。
 

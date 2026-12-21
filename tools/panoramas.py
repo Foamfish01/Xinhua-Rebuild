@@ -52,6 +52,16 @@ sky=node('Background');l(mix.outputs[0],sky.inputs[0]);sky.inputs[1].default_val
 combined=node('MixShader');l(node('LightPath').outputs[0],combined.inputs[0]);l(world.nodes.get('Background').outputs[0],combined.inputs[1]);l(sky.outputs[0],combined.inputs[2])
 out=next(n for n in world.nodes if n.type=='OUTPUT_WORLD');l(combined.outputs[0],out.inputs[0])
 labels=[i for i in args if not i.startswith('--')]
+if labels == ['sky']:
+ # Same visible sky as the panoramas. No city silhouettes on the horizon.
+ for o in s.objects:
+  if o.type=='MESH':o.hide_render=True
+ c.location=(0,0,160)
+ c.rotation_euler=(math.pi/2,0,0)
+ s.render.resolution_x=2048;s.render.resolution_y=1024
+ s.cycles.samples=3
+ s.render.filepath=str(root/'build'/'sky.jpg')
+ bpy.ops.render.render(write_still=True)
 for pt in spots:
  uid=pt['id']
  if labels and uid not in labels:continue

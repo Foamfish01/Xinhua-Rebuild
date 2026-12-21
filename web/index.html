@@ -23,6 +23,8 @@
  </div>
  <div class="actions"><button id="info" class="round glass" data-icon="info" aria-label="操作与说明" title="操作与说明"></button><button id="full" class="round glass" data-icon="full" aria-label="全屏" title="全屏"></button></div>
 </header>
+<div id="reticle" aria-hidden="true"></div>
+<div id="controlsHint" role="status">鼠标转向　·　WASD 移动　·　Shift 快走　·　Esc 释放鼠标</div>
 <div id="anchors"></div>
 <div id="toast" role="status" hidden></div>
 <div id="stick" aria-label="滑动移动" hidden><div></div></div>
@@ -45,10 +47,10 @@
  <div class="modalhead"><h2 id="guideTitle">游览指南</h2><button data-close data-icon="close" aria-label="关闭"></button></div>
  <dl>
   <dt data-icon="pano">全景浏览</dt><dd>拖动环顾四周，滚轮或双指缩放。点画面中的圆点或下方缩略图换景，也可以用左右方向键切换地点。</dd>
-  <dt data-icon="walk">自由行走</dt><dd>用 W A S D 或方向键移动，拖动画面转向。触屏可使用左下摇杆。按 R 回到当前地点起点。</dd>
+  <dt data-icon="walk">自由行走</dt><dd>电脑上点画面锁定鼠标，移动鼠标转头，WASD 或方向键行走。按住 Shift 快走，R 回到起点，Esc 释放鼠标。触屏用左下摇杆移动，滑动画面转向。</dd>
   <dt data-icon="play">门内漫游</dt><dd>跟随 23 秒连续镜头，从正门进校，右转穿过架空廊，走进教学楼天井。</dd>
  </dl>
- <p>本项目为非官方开源三维复原。全景由 Blender 渲染，自由行走使用轻量模型，材质、颜色和细节会有差别。场景按不同时期的影像估建，仅供浏览。</p>
+ <p>本项目为非官方开源三维复原。全景由 Blender Cycles 渲染。自由行走使用同一模型和 Cycles 烘焙的光照，玻璃反射和细部材质作了简化。场景按不同时期的影像估建，仅供浏览。</p>
  <footer><a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener">GitHub 开源仓库</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a><a href="three-license.txt" target="_blank" rel="noopener">Three.js</a></footer>
 </dialog>
 <dialog id="film" aria-labelledby="filmTitle"><div class="modalhead"><h2 id="filmTitle">从正门到天井</h2><button data-close data-icon="close" aria-label="关闭漫游"></button></div>

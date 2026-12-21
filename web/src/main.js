@@ -26,7 +26,7 @@ try{const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
 }catch{}
 if(renderer){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
 else{$('free').disabled=true;$('free').title='设备未启用 WebGL 2，可继续浏览全景';}
-const panoScene=new T.Scene(),cam=new T.PerspectiveCamera(64,1,.054,1300);
+const panoScene=new T.Scene(),cam=new T.PerspectiveCamera(64,1,.115,1300);
 const sphere=new T.Mesh(new T.SphereGeometry(20,64,32),new T.ShaderMaterial({
  side:T.BackSide,uniforms:{photo:{value:null}},
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -43,8 +43,41 @@ const spotButtons=places.map((pt,i)=>{
 function alertUser(msg,ms=2600){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;
  if(ms)toastTimer=setTimeout(()=>{$('toast').hidden=true},ms);}
 function clearNotice(){clearTimeout(toastTimer);$('toast').hidden=true}
+let requested=false,allowLock=!touch&&typeof canvas.requestPointerLock==='function';
+const captured=()=>document.pointerLockElement===canvas;
+function release(){
+ requested=false;
+ if(captured())document.exitPointerLock();
+}
+function refused(){
+ if(!requested)return;
+ requested=false;
+ if(walk)alertUser('浏览器未锁定鼠标。可拖动转向，或稍后点击画面重试。');
+}
+function capture(){
+ if(!allowLock||requested||captured())return;
+ requested=true;
+ // The browser requires a user gesture, even when the model has yet to download.
+ try{canvas.requestPointerLock()?.catch(refused)}catch{refused()}
+}
+document.addEventListener('pointerlockerror',refused);
+document.addEventListener('pointerlockchange',()=>{
+ const pending=requested;
+ requested=false;
+ if(captured()&&(!pending||(!walk&&!busy))){release();return}
+ stop();
+ document.body.classList.toggle('locked',captured());
+ if(captured())canvas.focus({preventScroll:true});
+ if(!busy)hint();
+});
+document.addEventListener('mousemove',e=>{
+ if(!walk||!captured())return;
+ yaw+=e.movementX*.0023;
+ pitch=clamp(pitch-e.movementY*.0023,-1.555,1.555);
+ schedule();
+});
 function hint(){
- $('status').innerHTML=walk?svg('walk')+(touch?'摇杆移动 · 拖动转向':'WASD 移动 · 拖动转向'):svg('drag')+(touch?'拖动环顾 · 双指缩放':'拖动环顾 · 滚轮缩放');
+ $('status').innerHTML=walk?svg('walk')+(touch?'摇杆移动 · 滑动转向':allowLock?'点击画面锁定鼠标 · WASD 移动':'WASD 移动 · 拖动转向'):svg('drag')+(touch?'拖动环顾 · 双指缩放':'拖动环顾 · 滚轮缩放');
 }
 function expand(v){
  $('spots').hidden=!v;$('collapse').setAttribute('aria-expanded',String(v));$('collapse').setAttribute('aria-label',v?'收起地点栏':'展开地点栏');
@@ -72,8 +105,8 @@ function aim(){
  eye=[a[0],a[1],walk?1.68:a[2]];
  const x=p.look[0]-eye[0],y=p.look[1]-eye[1],z=p.look[2]-eye[2];
  yaw=Math.atan2(x,y);pitch=Math.atan2(z,Math.hypot(x,y));
- fov=walk?70:(innerWidth<innerHeight?78:61);
- if(walk&&p.id==='gate')pitch=.135;
+ fov=walk?(innerWidth<innerHeight?77:64):(innerWidth<innerHeight?78:61);
+ if(walk&&p.id==='gate')pitch=.175;
  if(walk&&p.id==='bird'){yaw=Math.atan2(-.45,-1);pitch=.12}
  schedule();
 }
@@ -145,7 +178,14 @@ async function go(index,forcePano=false){
  if(index<0||index>=places.length)return;
  const serial=++loadSerial,pt=places[index];
  stop();clearNotice();
- if(forcePano)walk=false;
+ if(forcePano){release();walk=false}
+ canvas.setAttribute('aria-label',walk?'第一人称。点击锁定鼠标，WASD 移动，Esc 释放。':'校园全景。拖动转向，滚轮缩放。');
+ if(walk){
+  getPhoto(pt.id).then(im=>{
+   if(serial!==loadSerial||!walk)return;
+   world.reflect(im);schedule();
+  }).catch(()=>{});
+ }
  document.body.classList.toggle('walking',walk);
  if(!walk){
   $('cover').src='art/'+pt.id+'.jpg';$('cover').alt=pt.name+'三维复原';
@@ -162,8 +202,8 @@ async function go(index,forcePano=false){
 }
 $('free').onclick=async()=>{
  if(!renderer||busy)return;
- if(walk){aim();return}
- const serial=++loadSerial;busy=true;$('free').disabled=true;
+ if(walk){capture();return}
+ const serial=++loadSerial;busy=true;$('free').disabled=true;capture();
  try{
   if(!world){
    alertUser('准备自由行走…',0);
@@ -171,7 +211,7 @@ $('free').onclick=async()=>{
   }
   if(serial!==loadSerial)return;
   renderer.shadowMap.needsUpdate=true;walk=true;expand(false);go(selected);
- }catch(e){console.error(e);if(serial===loadSerial){hint();alertUser('模型未能载入，请稍后重试。')}}
+ }catch(e){release();console.error(e);if(serial===loadSerial){hint();alertUser('模型未能载入，请稍后重试。')}}
  finally{busy=false;$('free').disabled=false}
 };
 $('pano').onclick=()=>{expand(true);go(selected,true)};
@@ -179,15 +219,21 @@ function zoom(k){fov=clamp(fov+k,31,94);schedule()}
 $('closer').onclick=()=>zoom(-8);$('further').onclick=()=>zoom(8);$('reset').onclick=()=>{stop();aim()};
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(clamp(e.deltaY*.045,-10,10))},{passive:false});
 const dist=()=>{let [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});};
+canvas.onpointerdown=e=>{
+ if(captured()||e.button!==0)return;
+ canvas.setPointerCapture(e.pointerId);
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(walk&&e.pointerType==='mouse')capture();
+};
 canvas.onpointermove=e=>{
+ if(captured())return;
  const held=fingers.get(e.pointerId);if(!held)return;
  const old=fingers.size===2?dist():0;
  const x=e.clientX-held.x,y=e.clientY-held.y;
  held.x=e.clientX;held.y=e.clientY;
  if(fingers.size===2){zoom((old-dist())*.16);return}
  const speed=fov*rad/Math.min(850,Math.max(350,innerHeight))*(touch?1.35:1.08);
- yaw-=x*speed;pitch=clamp(pitch+y*speed,-1.49,1.49);
+ yaw+=(walk?1:-1)*x*speed;pitch=clamp(pitch+(walk?-1:1)*y*speed,-1.54,1.54);
  schedule();
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);schedule()};
@@ -230,14 +276,16 @@ function draw(ms){
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
  const key=e.key.toLowerCase();
+ if(captured()&&key==='escape'){release();stop();return}
+ if(captured()&&key==='tab'){e.preventDefault();release();return}
  if(!walk&&['arrowleft','arrowright'].includes(key)){e.preventDefault();go((selected+(key==='arrowright'?1:-1)+places.length)%places.length);return}
  if(key==='r')$('reset').click();
  if(walk&&['w','a','s','d','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(key)){e.preventDefault();pressed.add(key);schedule()}
 });
 window.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));
-window.addEventListener('blur',stop);
+window.addEventListener('blur',()=>{stop();release()});
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{resize();refreshAnchor()},66)});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();$('movie').pause()}else schedule()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();release();$('movie').pause()}else schedule()});
 $('info').onclick=()=>{stop();$('guide').showModal()};
 $('tour').onclick=()=>{stop();$('film').showModal();$('movie').currentTime=0;$('movie').play().catch(()=>{})};
 $('toCourt').onclick=()=>{$('film').close();expand(true);go(2,true)};
