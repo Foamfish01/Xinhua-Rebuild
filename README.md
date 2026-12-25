@@ -9,6 +9,7 @@
 ## 打开工程
 
 - **Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
+- **[新华楼与圣功楼 · 临街弧墙版](Blender/Arc/README.md)**　可选的 Blender 5.3 工程，另附独立的铁门与弧墙 GLB。
 - **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
 - **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑上移动鼠标转头，W 沿准星方向前进，S 反向后退，A 和 D 沿视野左右平移。抬头或低头再按 W 就能改变高度，按住 Shift 加速。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
 
@@ -19,7 +20,7 @@ cd Xinhua-Rebuild
 git lfs pull
 ```
 
-大文件 `Unity/Assets/Campus/Campus.fbx` 使用 Git LFS。只用 Blender 时可以直接下载两个 .blend 文件。
+`Unity/Assets/Campus/Campus.fbx` 和 `Blender/Arc` 下的两个模型使用 Git LFS。原版校园与圣功楼的 .blend 文件仍可直接下载。
 
 ## 建模与复核
 
