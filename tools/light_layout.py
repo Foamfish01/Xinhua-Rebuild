@@ -2,7 +2,7 @@
 import numpy as np
 
 SIZE = 4096
-EXCLUDE = ('Context', 'Tree study', 'Street plane tree', 'Court | layered',
+EXCLUDE = ('枝叶 •', '花序 •', '紫薇 •', 'Context', 'Tree study', 'Street plane tree', 'Court | layered',
            'Plinth', 'Diamond', 'Oval', 'Campus base', 'Pitch', 'Setting',
            'Front / fired', 'East end / solid', 'Entrance vestibule / brick',
            'Shenggong | rear fired', 'Seasonal')
@@ -10,7 +10,7 @@ EXCLUDE = ('Context', 'Tree study', 'Street plane tree', 'Court | layered',
 def charts(scene):
     items = []
     for o in scene.objects:
-        if o.type != 'MESH' or o.hide_render or o.name.startswith(EXCLUDE):
+        if o.type != 'MESH' or o.hide_render or (o.name.startswith(EXCLUDE) or o.data.name.startswith(EXCLUDE)):
             continue
         m = o.data
         n = len(m.polygons)

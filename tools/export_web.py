@@ -1,14 +1,23 @@
 """Export compressed quantized draw batches. Run with Blender 5.3 in background."""
 import bpy as B, numpy as np
-import gzip,struct,math,io,json
+import gzip,struct,math,io,json,sys
 from pathlib import Path
 from mathutils import Vector
 root=Path(__file__).resolve().parents[1]
-B.ops.wm.open_mainfile(filepath=str(root/'Blender'/'XinhuaCampus.blend'))
+arc='--arc' in sys.argv
+src=root/'Blender'/('Arc/XinhuaCampus-Arc.blend' if arc else 'XinhuaCampus.blend')
+B.ops.wm.open_mainfile(filepath=str(src),load_ui=False,use_scripts=False)
 s=B.context.scene
 dst=root/'web'/'world';dst.mkdir(exist_ok=True,parents=True)
 light=np.load(root/'build'/'light'/'mapping.npz')
 batches=[];triangles=0
+if arc:
+ sys.path.insert(0,str(root/'tools'))
+ import arc_foliage
+ plants={}
+ for o in s.objects:
+  if o.type=='MESH' and not o.hide_render and arc_foliage.plant(o.data):
+   plants.setdefault(o.data.name,[]).append(o)
 # 20 cm horizontal cells. This coarse wall mask is for camera control only.
 mask=np.zeros((1290,1290),np.uint8)
 def walls(xyz,faces):
@@ -32,7 +41,7 @@ def walls(xyz,faces):
    xy=(a+(b-a)*np.linspace(0,1,n+1)[:,None]).astype(np.int32)
    xy=xy[((xy>=0)&(xy<1290)).all(axis=1)]
    mask[xy[:,1],xy[:,0]]=1
-def batch(pts,t,mat,palette,lightuv=None):
+def batch(pts,t,mat,palette,lightuv=None,instances=None):
  global triangles
  if not len(t):return
  # Keep a single indexed vertex for each combination of position index and colour.
@@ -43,15 +52,23 @@ def batch(pts,t,mat,palette,lightuv=None):
  xyz=np.rint((verts-low)*(65535/span)).clip(0,65535).astype('<u2')
  indices=index.astype('<u2' if len(refs)<65536 else '<u4')
  def align(buf):return buf+b'\0'*(-len(buf)%4)
- data=struct.pack('<2I6f',len(verts),len(index)+(0x80000000 if lightuv is not None else 0),*low,*span)
+ data=struct.pack('<2I6f',len(verts),len(index)+(0x80000000 if lightuv is not None else 0x40000000 if instances else 0),*low,*span)
  data+=align(xyz.T.copy().tobytes())+rgba.tobytes()
  if lightuv is not None:
   data+=np.rint(lightuv[refs//256]*65535.).clip(0,65535).astype('<u2').tobytes()
  data+=align(indices.tobytes())
- batches.append(data);triangles+=len(t)
+ if instances:
+  data+=struct.pack('<I',len(instances))+arc_foliage.transforms(instances)
+  print('Plant',instances[0].data.name,len(t),len(instances),flush=True)
+ batches.append(data);triangles+=len(t)*(len(instances) if instances else 1)
 for obj in s.objects:
- if obj.type!='MESH' or obj.hide_render or obj.name=='Plinth':continue
- me=obj.data;name=obj.name
+ # Lettering on both gates, the buildings and the motto is stored as curves.
+ lettering=arc and obj.type=='CURVE'
+ if (obj.type!='MESH' and not lettering) or obj.hide_render or obj.name=='Plinth':continue
+ me=obj.to_mesh() if lettering else obj.data
+ name=obj.name
+ instances=plants.get(me.name) if arc else None
+ if instances and obj!=instances[0]:continue
  vs=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',vs)
  mat=np.array(obj.matrix_world)
  pts=(vs.reshape((-1,3))@mat[:3,:3].T+mat[:3,3]).astype('f')
@@ -69,9 +86,18 @@ for obj in s.objects:
   if m.name in ('Apricot paving','Courtyard','Sidewalk','Landing quarry tile'):fl=5
   if m.name in ('Turf','Field stripe','Playing field'):fl=6
   if m.name in ('Blue laminated canopy','Link glazing','Platinum glass'):fl=1
+  if arc:
+   if '玻璃' in m.name:fl=1
+   if m.name.startswith(('花瓣','叶片','巷 • 冬青','巷 • 花瓣')):fl=3
+   if m.name.startswith(('地砖','弯道 • 人行道')):fl=5
+   if m.name.startswith(('航 • 草坪','航 • 硅PU','航 • 颗粒跑道')):fl=6
   pal.append([*rgb,fl])
  if not pal:pal=[[150,150,150,0]]
  table=np.array(pal,dtype=np.uint8)
+ if instances:
+  geom=arc_foliage.simplify(vs.reshape(-1,3),t,ids,[m.name for m in me.materials])
+  batch(*geom,table,instances=instances)
+  continue
  if name.startswith(('Front / fired','East end / solid','Shenggong | rear fired','Entrance vestibule / brick')):
   # Modelled brick faces remain visible, but hidden box faces are expensive on phones.
   v=pts[t[:,1]]-pts[t[:,0]];w=pts[t[:,2]]-pts[t[:,0]]
@@ -88,7 +114,7 @@ for obj in s.objects:
   for cell in np.unique(cells):
    mask0=cells==cell; batch(pts,t[mask0],ids[mask0],table)
   continue
- if not name.startswith(('Shenggong | rear fired','Front / fired','East end / solid','Seasonal','Setting','Context','Ground','Diamond','Campus base','Pitch','Oval')):
+ if not arc and not name.startswith(('Shenggong | rear fired','Front / fired','East end / solid','Seasonal','Setting','Context','Ground','Diamond','Campus base','Pitch','Oval')):
   walls(pts,t)
  if name in light:
   # A mapped loop gets its own UV. Retain indexed sharing everywhere else.
@@ -106,15 +132,16 @@ for obj in s.objects:
   batch(newpts,loops[indices.reshape(-1,3)],ids,table,uv)
  else:
   batch(pts,t,ids,table)
+ if lettering:obj.to_mesh_clear()
 # Prevent sliding into the wall on a diagonal. Keep the centre of doorways free.
 mask=np.maximum.reduce([np.roll(mask,(u,v),(0,1)) for u,v in [(0,0),(-1,0),(1,0),(0,-1),(0,1)]])
 with open(dst/'campus.xh','wb') as f:
  with gzip.GzipFile(fileobj=f,mode='wb',mtime=0,compresslevel=7) as gz:
-  gz.write(struct.pack('<4I',0x36484358,len(batches),len(mask),5))
-  gz.write(mask.tobytes())
+  gz.write(struct.pack('<4I',0x37484358 if arc else 0x36484358,len(batches),0 if arc else len(mask),5))
+  if not arc:gz.write(mask.tobytes())
   for b in batches:gz.write(b)
 places=json.loads((root/'web'/'places.json').read_text('utf8'))
-for v in places:
+for v in ([] if arc else places):
  x,y,z=v.get('walk',v['eye'])
  print(v['id'],int(mask[int(645+5*y),int(645+5*x)]))
 print('tour mesh',len(batches),triangles,(dst/'campus.xh').stat().st_size)

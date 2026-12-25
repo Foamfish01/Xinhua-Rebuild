@@ -24,8 +24,11 @@ const digest=files=>{
  return hash.digest('hex').slice(0,12);
 };
 const light=digest(names.filter(name=>/\.(xh|webp|rgb)$/.test(name)));
+const views=digest(names.filter(name=>name.endsWith('.jpg')));
 const index=path.join(dest,'index.html');
 fs.writeFileSync(index,fs.readFileSync(index,'utf8')
- .replace('src="viewer.js"',`src="viewer.js?v=${digest(['viewer.js'])}&amp;light=${light}"`)
+ .replace('src="viewer.js"',`src="viewer.js?v=${digest(['viewer.js'])}&amp;light=${light}&amp;views=${views}"`)
+ .replaceAll(/art\/[a-z0-9-]+\.jpg/g,name=>name+'?v='+views)
+ .replaceAll('tour.mp4','tour.mp4?v='+digest(['tour.mp4']))
  .replace('href="ui.css"',`href="ui.css?v=${digest(['ui.css'])}"`));
 console.log(names.length+' files exported to '+dest);

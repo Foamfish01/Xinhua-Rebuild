@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#103d40">
 <title>新华漫游 · 天津市新华中学</title>
-<meta name="description" content="从校门到天井，在十处全景与自由行走中，探索这座用 Blender 重建的天津市新华中学。非官方开源预览。">
+<meta name="description" content="从校门到天井，在十二处全景与自由行走中，探索这座用 Blender 重建的天津市新华中学。非官方开源预览。">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="ui.css">
 <link rel="preload" href="art/gate.jpg" as="image">
@@ -16,7 +16,7 @@
 <canvas id="scene" tabindex="0" aria-label="校园三维视图。拖动画面转向，滚轮缩放。"></canvas>
 <div id="shade"></div>
 <header>
- <div class="brand"><span class="crest"><img src="art/school-header.png" width="576" height="49" alt="天津市新华中学校徽" draggable="false"></span><div><b>天津市新华中学</b><small>校园漫游　·　非官方预览</small></div></div>
+ <div class="brand"><span class="crest"><img src="art/school-header.png" width="576" height="49" alt="天津市新华中学校徽" draggable="false"></span><div><b>天津市新华中学</b><small>校园漫游 Arc · 非官方预览</small></div></div>
  <div class="modes glass" role="group" aria-label="游览方式">
   <button id="pano" aria-pressed="true" data-icon="pano">全景</button>
   <button id="free" aria-pressed="false" data-icon="walk">自由行走</button>
@@ -50,9 +50,9 @@
   <dt data-icon="walk">自由行走</dt><dd>点击画面锁定鼠标，移动鼠标转头。W 沿准星方向前进，S 反向后退，A、D 向视野左、右平移。按住 Shift 加速，按 Esc 释放鼠标。触屏用摇杆移动，滑动转向。</dd>
   <dt data-icon="play">门内漫游</dt><dd>跟随 23 秒连续镜头，从正门进校，右转穿过架空廊，走进教学楼天井。</dd>
  </dl>
- <p>本项目为非官方开源三维复原。全景由 Blender Cycles 渲染。自由行走使用同一模型和 Cycles 烘焙的光照，玻璃反射和细部材质作了简化。场景按不同时期的影像估建，仅供浏览。</p>
+ <p>本项目为非官方开源三维复原。全景与短片由 Blender Cycles 渲染。自由行走使用同一模型和 Cycles 烘焙的光照，玻璃反射和细部材质作了简化。场景按不同时期的影像估建，仅供浏览。</p>
  <footer><a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener">GitHub 开源仓库</a><a href="three-license.txt" target="_blank" rel="noopener">Three.js</a></footer>
- <p class="contribution">整个项目由 2026届 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">@ Foamfish01</a> 所贡献。</p>
+ <p class="contribution">发起与维护 · 2026届 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">@ Foamfish01</a><br>Arc 版建模贡献 · <a href="https://github.com/bigkekn" target="_blank" rel="noopener noreferrer">@bigkekn</a></p>
 </dialog>
 <dialog id="film" aria-labelledby="filmTitle"><div class="modalhead"><h2 id="filmTitle">从正门到天井</h2><button data-close data-icon="close" aria-label="关闭漫游"></button></div>
 <video id="movie" controls playsinline preload="none" src="tour.mp4" poster="art/arcade.jpg"></video>

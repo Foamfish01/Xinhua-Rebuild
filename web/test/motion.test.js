@@ -38,11 +38,26 @@ test('A low wall blocks travel only at its actual height',()=>{
  }
  assert.equal(canEnter(1,1,0),false);
 });
-test('Every tour stop starts clear of the actual campus surfaces',()=>{
+test('Arc loads shared vegetation, paired views and clear starting positions',()=>{
  const data=gunzipSync(readFileSync(new URL('../world/campus.xh',import.meta.url)));
- const {passable}=decodeCampus(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),new MeshBasicMaterial());
+ const {group,passable}=decodeCampus(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),new MeshBasicMaterial());
  const places=JSON.parse(readFileSync(new URL('../places.json',import.meta.url),'utf8'));
+ const batch=group.children.filter(mesh=>mesh.isInstancedMesh);
+ assert.ok(batch.length>0,'Arc vegetation must be present');
+ for(const mesh of batch){
+  assert.ok(mesh.count>0 && Number.isFinite(mesh.boundingSphere.radius));
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+ }
+ assert.equal(new Set(places.map(p=>p.id)).size,places.length);
+ for(const id of ['roadbend','sidegate','court','xinhua']){
+  assert.ok(places.some(p=>p.id===id),id);
+ }
  for(const p of places){
+  for(const dir of ['world','art']){
+   const file=readFileSync(new URL('../'+dir+'/'+p.id+'.jpg',import.meta.url));
+   assert.equal(file.readUInt16BE(0),0xffd8,p.id);
+   assert.equal(file.readUInt16BE(file.length-2),0xffd9,p.id);
+  }
   const [x,y]=p.walk||p.eye;
   assert.ok(passable(x,y,1.68),p.id);
  }

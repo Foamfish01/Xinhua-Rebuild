@@ -76,9 +76,16 @@ const shade=/* glsl */`
  vec2 plane=vec2(dot(P.xz,normalize(vec2(-N.z,N.x)+vec2(.0001))),P.y);
  if(abs(N.y)>.71)plane=vec2(.796*P.x-.605*P.z,-.605*P.x-.796*P.z);
  if(kind==3){
-   // Diffuse transmission keeps backlit leaves from reading as black cards.
-   float mottling=surfaceNoise(plane*13.)+.5*surfaceNoise(plane*61.);
-   lighting=(lighting*.62+albedo*vec3(.23,.33,.31))*vec3(.78,.99,1.1)*(1.+mottling*.48);
+   // Sample in world space so leaf gaps stay fixed when turning the camera.
+   vec2 canopy=P.xy+P.z*vec2(.54,-.67);
+   float spray=surfaceNoise(canopy*4.6);
+   float leaf=surfaceNoise((P.zy+P.x*vec2(.36,.82))*24.);
+   float edge=surfaceNoise(canopy*39.);
+   float grain=leaf+.68*edge;
+   if(.78*spray+grain<-.045)discard;
+   vec3 foliage=lighting*.44+albedo*vec3(.31,.36,.42);
+   foliage=mix(foliage,vec3(dot(foliage,vec3(.24,.63,.13))),.16);
+   lighting=foliage*(.83+.64*spray+.93*grain);
  }else{
    float broad=surfaceNoise(plane*.82)+.55*surfaceNoise(plane*3.7);
    float grain=surfaceNoise(plane*25.)+.56*surfaceNoise(plane*97.);
@@ -125,7 +132,7 @@ export async function daylight(key){
    xhDisplay:{value:look},xhEnv:reflection,xhGround:{value:floor},xhWalls:{value:walls},xhNoise:{value:noiseTexture()}
   });
   shader.vertexShader=attributes+'attribute vec2 lightCoord; attribute float surfaceType;\n'+shader.vertexShader.replace(
-    '#include <begin_vertex>','#include <begin_vertex>\nsurfacePos=position;atlas=lightCoord;finish=surfaceType;');
+    '#include <begin_vertex>','#include <begin_vertex>\nsurfacePos=position;\n#ifdef USE_INSTANCING\nsurfacePos=(instanceMatrix*vec4(position,1.)).xyz;\n#endif\natlas=lightCoord;finish=surfaceType;');
   shader.fragmentShader=attributes+sphereUV+functions+shader.fragmentShader
    .replace('#include <opaque_fragment>',shade)
    .replace('#include <colorspace_fragment>','');

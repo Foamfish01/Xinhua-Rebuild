@@ -11,9 +11,16 @@ root = Path(__file__).resolve().parents[1]
 out = root / 'build' / 'light'
 out.mkdir(exist_ok=True, parents=True)
 args = set(sys.argv[sys.argv.index('--') + 1:]) if '--' in sys.argv else set()
-B.ops.wm.open_mainfile(filepath=str(root / 'Blender' / 'XinhuaCampus.blend'))
+arc='--arc' in args
+args.discard('--arc')
+src=root / 'Blender' / ('Arc/XinhuaCampus-Arc.blend' if arc else 'XinhuaCampus.blend')
+B.ops.wm.open_mainfile(filepath=str(src),load_ui=False,use_scripts=False)
 s = B.context.scene
 s.render.engine = 'CYCLES'
+if arc:
+    s.cycles.device='CPU'
+    s.render.threads_mode='FIXED'
+    s.render.threads=10
 s.cycles.max_bounces = 4
 s.cycles.diffuse_bounces = 2
 s.cycles.glossy_bounces = 2
@@ -21,7 +28,7 @@ s.cycles.use_denoising = True
 s.cycles.use_adaptive_sampling = True
 s.cycles.adaptive_threshold = .075
 s.render.use_persistent_data = False
-s.view_settings.exposure = .36
+if not arc: s.view_settings.exposure = .36
 sun = B.data.objects['September']
 sun.data.energy = 4.38
 sun.data.angle = .091
@@ -89,10 +96,10 @@ if not args or 'floor' in args:
     grade()
     corners = [(-1,-1), (1,-1), (1,1), (-1,1)]
     bake('floor', [(x*128., y*128., .154) for x,y in corners], [(0,1,2,3)],
-         [(0,0),(1,0),(1,1),(0,1)], 2560, 20)
+         [(0,0),(1,0),(1,1),(0,1)], 2560, 10 if arc else 20)
 
 if not args or 'walls' in args:
     sys.path.insert(0,str(root / 'tools'))
     import light_layout
     geom = light_layout.layout(s, out / 'mapping.npz')
-    bake('walls', *geom, light_layout.SIZE, 14)
+    bake('walls', *geom, light_layout.SIZE, 8 if arc else 14)

@@ -36,9 +36,11 @@ const sphere=new T.Mesh(new T.SphereGeometry(20,64,32),new T.ShaderMaterial({
 let selected=0,yaw=0,pitch=0,fov=65,walk=false,world=null,eye=[0,0,0],photo=null,texture=null;
 let loadSerial=0,dirty=true,busy=false,toastTimer,raf=0,previous=0,resizeTimer;
 const pressed=new Set(),fingers=new Map(),joy={x:0,y:0};
+const revision=new URL(import.meta.url).searchParams.get('views');
+const picture=(directory,id)=>directory+'/'+id+'.jpg'+(revision?'?v='+encodeURIComponent(revision):'');
 const dataById=new Map(places.map((v,i)=>[v.id,i]));
 const spotButtons=places.map((pt,i)=>{
- const el=document.createElement('button');el.type='button';el.innerHTML='<img alt="" draggable="false" src="art/'+pt.id+'.jpg"><span>'+pt.name+'</span>';
+ const el=document.createElement('button');el.type='button';el.innerHTML='<img alt="" draggable="false" src="'+picture('art',pt.id)+'"><span>'+pt.name+'</span>';
  el.onclick=()=>go(i);$('spots').append(el);return el;
 });
 function alertUser(msg,ms=2600){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -125,7 +127,12 @@ function refreshAnchor(){
  $('anchors').replaceChildren(el);
  const a=pt.eye,b=pt.look,angle=Math.atan2(b[0]-a[0],b[1]-a[1]);
  // The markers are shortcuts to the next viewpoint, not surveyed locations.
- link={el,yaw:angle+([0,.125,-.36,.43,.3,-.38,.33,.34,-.29,.25][selected])*Math.min(1,innerWidth/innerHeight*.88),tilt:[.012,.012,.184,-.49,.29,.052,.03,.024,.025,-.55][selected]};
+ const [offset,tilt]={
+  gate:[0,.012],roadbend:[.25,-.52],sidegate:[.32,.022],arcade:[.125,.012],
+  court:[-.36,.184],fan:[.43,-.49],lab:[.3,.29],historic:[-.38,.052],
+  xinhua:[.33,.03],gym:[.34,.024],field:[-.29,.025],bird:[.25,-.55]
+ }[pt.id]||[0,0];
+ link={el,yaw:angle+offset*Math.min(1,innerWidth/innerHeight*.88),tilt};
 }
 const vec=new T.Vector3();
 function moveAnchor(){
@@ -139,7 +146,7 @@ function moveAnchor(){
 const cache=new Map();
 async function getPhoto(id){
  if(cache.has(id))return cache.get(id);
- const im=new Image();im.decoding='async';im.src='world/'+id+'.jpg';await im.decode();
+ const im=new Image();im.decoding='async';im.src=picture('world',id);await im.decode();
  cache.set(id,im);
  while(cache.size>(touch?2:3))cache.delete(cache.keys().next().value);
  return im;
@@ -189,7 +196,7 @@ async function go(index,forcePano=false){
  }
  document.body.classList.toggle('walking',walk);
  if(!walk){
-  $('cover').src='art/'+pt.id+'.jpg';$('cover').alt=pt.name+'三维复原';
+  $('cover').src=picture('art',pt.id);$('cover').alt=pt.name+'三维复原';
   $('anchors').hidden=true;
   if(!photo||forcePano)canvas.classList.remove('live');
   $('status').textContent='正在打开'+pt.name+'…';
@@ -282,7 +289,7 @@ window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setT
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();release();$('movie').pause()}else schedule()});
 $('info').onclick=()=>{stop();$('guide').showModal()};
 $('tour').onclick=()=>{stop();$('film').showModal();$('movie').currentTime=0;$('movie').play().catch(()=>{})};
-$('toCourt').onclick=()=>{$('film').close();expand(true);go(2,true)};
+$('toCourt').onclick=()=>{$('film').close();expand(true);go(dataById.get('court'),true)};
 $('film').onclose=()=>$('movie').pause();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d&&((e.clientX<d.offsetLeft||e.clientX>d.offsetLeft+d.offsetWidth)||(e.clientY<d.offsetTop||e.clientY>d.offsetTop+d.offsetHeight)))d.close()};
