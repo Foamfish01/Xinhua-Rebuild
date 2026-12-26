@@ -32,6 +32,8 @@ export function moveEye(eye,rotation,pressed,joy,dt,canEnter){
 export function campusSurfaces(){
  const cells=new Map(),meshes=[];
  const radius=.24;
+ // Include the sidewalk on the north side of the track and the heritage house.
+ const north=132;
  const tri=new Triangle(),point=new Vector3(),near=new Vector3();
  const cell=x=>Math.floor(x/4);
  const key=(i,j)=>i*128+j;
@@ -48,7 +50,7 @@ export function campusSurfaces(){
    const low=Math.min(a.y,b.y,c.y);
    const x0=Math.max(-109,Math.min(a.x,b.x,c.x)-radius);
    const x1=Math.min(105,Math.max(a.x,b.x,c.x)+radius);
-   const z0=Math.max(-120,Math.min(a.z,b.z,c.z)-radius);
+   const z0=Math.max(-north,Math.min(a.z,b.z,c.z)-radius);
    const z1=Math.min(122,Math.max(a.z,b.z,c.z)+radius);
    if(x0>x1||z0>z1)continue;
    for(let i=cell(x0);i<=cell(x1);i++)for(let j=cell(z0);j<=cell(z1);j++){
@@ -60,7 +62,7 @@ export function campusSurfaces(){
   }
  }
  function canEnter(x,y,height){
-  if(x<-109||x>105||y<-122||y>120||height<.40)return false;
+  if(x<-109||x>105||y<-122||y>north||height<.40)return false;
   const batch=cells.get(key(cell(x),cell(-y)));
   if(!batch)return true;
   point.set(x,height,-y);

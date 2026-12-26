@@ -18,13 +18,15 @@ if hd:
  # Decode physical textures from the actual packed Blender images.
  (folder/'maps').mkdir(exist_ok=True)
  families=('ceramic','stucco','stone','metal','asphalt','roof')
+ house=s.collection.children.get('50 • 跑道北端红顶小楼')
+ house_objects=set(house.all_objects) if house else set()
  for family in families:
   for slot in ('N','R'):
    im=B.data.images['Arc03_'+family+'_'+slot]
    assert im.packed_file
    (folder/'maps'/(family+'_'+slot+'.png')).write_bytes(im.packed_file.data)
  used={}
- def finish(m,kind,card):
+ def finish(m,kind,card,heritage):
   if card and '树皮' not in m.name:return 7
   if kind==3:return 3
   if m.name.startswith('03 · 五人制') or '草坪倒伏' in m.name:kind=6
@@ -37,11 +39,27 @@ if hd:
     for node in m.node_tree.nodes:
      if node.type=='TEX_IMAGE' and node.image and node.image.name.startswith('Arc03_'):
       family=1+families.index(node.image.name.split('_')[1]);break
-   rough=max(0,min(3,round((m.roughness-.2)/.205)))
+   roughness=m.roughness
+   if heritage:
+    # Translate the imported procedural palette to the existing Arc 03 maps.
+    name=m.name
+    if name.startswith(('Tile |','MAT_Ridge_','MAT_Roof_Terracotta')):family=6
+    elif name.startswith('MAT_Wall_'):family=2
+    elif name.startswith(('MAT_Chimney_','MAT_Stone_')):family=3
+    elif name.startswith(('MAT_Metal_','Roof | Weathered zinc')):family=4
+    elif name.startswith('Chimney | Bedded red brick'):family=1
+    shader=next((n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if m.node_tree else None
+    if shader:roughness=shader.inputs['Roughness'].default_value
+   rough=max(0,min(3,round((roughness-.2)/.205)))
    used[m.name]=(family,rough)
+  if heritage:
+   if m.name.startswith(('Tile |','MAT_Ridge_','MAT_Roof_Terracotta')):kind=4
+   elif m.name.startswith('Chimney | Bedded red brick'):kind=2
+   elif m.name.startswith('MAT_Window_Frame'):kind=0
   return kind+family*8+rough*64
 
 batches=[];triangles=0
+house_batches={False:[],True:[]}
 if arc:
  sys.path.insert(0,str(root/'tools'))
  import arc_foliage
@@ -92,12 +110,41 @@ def batch(pts,t,mat,palette,lightuv=None,instances=None):
   data+=struct.pack('<I',len(instances))+arc_foliage.transforms(instances)
   print('Plant',instances[0].data.name,len(t),len(instances),flush=True)
  batches.append(data);triangles+=len(t)*(len(instances) if instances else 1)
+
+def export_batch(pts,t,ids,palette,lightuv=None,heritage=False):
+ if heritage:
+  house_batches[lightuv is not None].append((pts,t,ids,palette,lightuv))
+ else:
+  batch(pts,t,ids,palette,lightuv)
+
+def merge_house_batches():
+ # The house has many small details. Keep separate charted/unmapped batches
+ # so unmapped geometry does not carry zero-filled light coordinates.
+ for mapped,parts in house_batches.items():
+  if not parts:continue
+  points=[];faces=[];material_ids=[];palette=[];uvs=[];slots={};offset=0
+  for pts,t,ids,colors,lightuv in parts:
+   remap=np.empty(len(colors),np.int32)
+   for i,color in enumerate(colors):
+    key=tuple(color)
+    if key not in slots:
+     slots[key]=len(palette);palette.append(color)
+    remap[i]=slots[key]
+   points.append(pts);faces.append(t+offset);material_ids.append(remap[ids]);offset+=len(pts)
+   if mapped:uvs.append(lightuv)
+  assert len(palette)<=256
+  batch(np.concatenate(points),np.concatenate(faces),np.concatenate(material_ids),
+        np.asarray(palette,np.uint8),np.concatenate(uvs) if mapped else None)
+  print('Heritage batch',len(parts),'objects',sum(len(t) for t in faces),'triangles',
+        'charted' if mapped else 'runtime-lit',flush=True)
+
 for obj in s.objects:
  # Lettering on both gates, the buildings and the motto is stored as curves.
  lettering=arc and obj.type=='CURVE'
  if (obj.type!='MESH' and not lettering) or obj.hide_render or obj.name=='Plinth':continue
  me=obj.to_mesh() if lettering else obj.data
  name=obj.name
+ heritage=hd and obj in house_objects
  instances=plants.get(me.name) if arc else None
  if instances and obj!=instances[0]:continue
  vs=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',vs)
@@ -108,6 +155,8 @@ for obj in s.objects:
  ids=np.empty(nt,np.int32);me.loop_triangles.foreach_get('material_index',ids)
  pal=[]
  for m in me.materials:
+  if m is None:
+   pal.append([150,150,150,0]);continue
   rgb=np.rint(255*np.clip(np.array(m.diffuse_color[:3]),0,1)**(1/2.2))
   fl=1 if any(n in m.name.lower() for n in ['glaz','pane','glass','window_','curtain']) else 0
   if m.name in ('Gate sandstone','Ceramic','Fine cream ceramic','Wall ceramic strips','Gym offwhite tile','Gate | patched stone','Arc stone courses'):
@@ -122,7 +171,7 @@ for obj in s.objects:
    if m.name.startswith(('花瓣','叶片','巷 • 冬青','巷 • 花瓣')):fl=3
    if m.name.startswith(('地砖','弯道 • 人行道')):fl=5
    if m.name.startswith(('航 • 草坪','航 • 硅PU','航 • 颗粒跑道')):fl=6
-  if hd:fl=finish(m,fl,instances is not None)
+  if hd:fl=finish(m,fl,instances is not None,heritage)
   pal.append([*rgb,fl])
  if not pal:pal=[[150,150,150,0]]
  table=np.array(pal,dtype=np.uint8)
@@ -166,10 +215,11 @@ for obj in s.objects:
   loops[corners]=len(pts)+np.arange(len(corners))
   indices=np.empty(nt*3,np.int32)
   me.loop_triangles.foreach_get('loops',indices)
-  batch(newpts,loops[indices.reshape(-1,3)],ids,table,uv)
+  export_batch(newpts,loops[indices.reshape(-1,3)],ids,table,uv,heritage)
  else:
-  batch(pts,t,ids,table)
+  export_batch(pts,t,ids,table,heritage=heritage)
  if lettering:obj.to_mesh_clear()
+merge_house_batches()
 # Prevent sliding into the wall on a diagonal. Keep the centre of doorways free.
 mask=np.maximum.reduce([np.roll(mask,(u,v),(0,1)) for u,v in [(0,0),(-1,0),(1,0),(0,-1),(0,1)]])
 with open(dst/'campus.xh','wb') as f:
