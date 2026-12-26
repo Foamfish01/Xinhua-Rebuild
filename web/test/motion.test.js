@@ -39,7 +39,7 @@ test('A low wall blocks travel only at its actual height',()=>{
  }
  assert.equal(canEnter(1,1,0),false);
 });
-test('Arc loads shared vegetation, paired views and clear starting positions',()=>{
+test('Arc loads shared vegetation, paired views and clear starting positions',async t=>{
  const data=gunzipSync(readFileSync(new URL('../world/campus.xh',import.meta.url)));
  const {group,passable}=decodeCampus(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),new MeshBasicMaterial());
  const places=JSON.parse(readFileSync(new URL('../places.json',import.meta.url),'utf8'));
@@ -84,6 +84,35 @@ test('Arc loads shared vegetation, paired views and clear starting positions',()
   const [x,y]=p.walk||p.eye;
   assert.ok(passable(x,y,1.68),p.id);
  }
+ await t.test('The heritage house has web materials, a reachable sidewalk and solid exterior walls',()=>{
+  const angle=-161*Math.PI/180;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const site=(x,y)=>[64.787+c*(x-3.2)-s*(y-3.3),115.309+s*(x-3.2)+c*(y-3.3)];
+  for(let x=-1;x<=5;x+=.15)assert.ok(passable(...site(x,-5.2),1.68),'front sidewalk');
+  assert.ok(passable(55,115,1.68),'former building footprint');
+  const [ax,ay]=site(.7,-5.2),[bx,by]=site(.7,-1);
+  assert.ok(ay>120,'uses the extended northern walk area');
+  assert.ok(!passable(...site(.7,-3.35),1.68),'front wall');
+  const cam=new PerspectiveCamera();
+  cam.position.set(ax,1.68,-ay);
+  cam.lookAt(bx,1.68,-by);
+  const eye=[ax,ay,1.68];
+  moveEye(eye,cam.quaternion,new Set(['w']),stick,1.3,passable);
+  const advance=-s*(eye[0]-ax)+c*(eye[1]-ay);
+  assert.ok(advance>1.2&&advance<1.85,`blocked before entering the house: ${advance} m`);
+  const actualFamilies=new Set();
+  for(const mesh of group.children){
+   if(mesh.isInstancedMesh)continue;
+   const {position,surfaceType}=mesh.geometry.attributes;
+   for(let i=0;i<position.count;i++){
+    if(position.getX(i)<57||position.getX(i)>73||position.getZ(i)>-108||position.getZ(i)<-125)continue;
+    const code=surfaceType.getX(i),family=(code>>3)&7;
+    if(position.getY(i)>6.5&&(code&7)===4&&family===6)actualFamilies.add(6);
+    if(position.getY(i)>1&&position.getY(i)<5&&(family===2||family===3))actualFamilies.add(family);
+   }
+  }
+  assert.deepEqual(actualFamilies,new Set([2,3,6]));
+ });
 });
 
 test('Walk uses higher detail at rest within GPU limits',()=>{
