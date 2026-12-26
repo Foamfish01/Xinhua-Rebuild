@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {PerspectiveCamera,Vector3,MeshBasicMaterial} from 'three';
 import {moveEye,campusSurfaces} from '../src/motion.js';
+import {walkRatio,motionBudget} from '../src/walk-quality.js';
 import {decodeCampus} from '../src/world.js';
 
 const stick={x:0,y:0};
@@ -43,6 +44,28 @@ test('Arc loads shared vegetation, paired views and clear starting positions',()
  const {group,passable}=decodeCampus(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),new MeshBasicMaterial());
  const places=JSON.parse(readFileSync(new URL('../places.json',import.meta.url),'utf8'));
  const batch=group.children.filter(mesh=>mesh.isInstancedMesh);
+ const families=new Set();
+ let cards=0,charted=0;
+ for(const g of new Set(group.children.map(m=>m.geometry))){
+  const {surfaceType,lightCoord,normal,position}=g.attributes;
+  assert.equal(normal.count,position.count);
+  assert.ok(normal.normalized&&lightCoord.normalized);
+  for(let i=0;i<surfaceType.count;i++){
+   const code=surfaceType.getX(i),family=(code>>3)&7;
+   const u=lightCoord.getX(i),v=lightCoord.getY(i);
+   if(family)families.add(family);
+   if(code===7){
+    assert.ok((u===0||u===1)&&(v===0||v===1));
+    cards++;
+   }else if(u>0){
+    assert.ok(u<1&&v>0&&v<1);
+    charted++;
+   }
+  }
+ }
+ assert.ok(charted>100000,'expected a baked wall atlas');
+ assert.ok(cards>1000&&cards%4===0,'expected complete leaf clusters');
+ assert.deepEqual(families,new Set([1,2,3,4,5,6]));
  assert.ok(batch.length>0,'Arc vegetation must be present');
  for(const mesh of batch){
   assert.ok(mesh.count>0 && Number.isFinite(mesh.boundingSphere.radius));
@@ -61,4 +84,31 @@ test('Arc loads shared vegetation, paired views and clear starting positions',()
   const [x,y]=p.walk||p.eye;
   assert.ok(passable(x,y,1.68),p.id);
  }
+});
+
+test('Walk uses higher detail at rest within GPU limits',()=>{
+ for(const [w,h,dpr,touch] of [[1440,810,1,false],[390,844,3,true],[3840,2160,2,false],[844,390,3,true]]){
+  const [rest,medium,low]=[0,1,2].map(level=>walkRatio(w,h,dpr,touch,level));
+  assert.ok(rest>=1&&rest>medium&&medium>low);
+  assert.ok(w*h*rest*rest<=(touch?3400000:8294400)+1);
+  assert.ok(walkRatio(w,h,dpr,touch,0,2048)*Math.max(w,h)<=2048);
+ }
+ assert.ok(walkRatio(1440,810,1,false)>1);
+});
+test('Sustained slow movement reduces pixel budget and stopping restores it',async()=>{
+ let resizes=0;
+ const budget=motionBudget(()=>resizes++);
+ for(let i=1;i<=40;i++)budget.sample(i*16);
+ assert.equal(budget.level,0);
+ for(let i=1;i<=8;i++)budget.sample(640+i*48);
+ assert.equal(budget.level,0);
+ budget.sample(640+9*48);
+ assert.equal(budget.level,1);
+ for(let i=10;i<=28;i++)budget.sample(640+i*48);
+ assert.equal(budget.level,2);
+ assert.equal(resizes,2);
+ await new Promise(resolve=>setTimeout(resolve,400));
+ assert.equal(budget.level,0);
+ assert.equal(resizes,3);
+ budget.clear();
 });

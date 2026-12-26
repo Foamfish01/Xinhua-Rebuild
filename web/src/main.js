@@ -1,6 +1,7 @@
 import * as T from 'three';
 import places from '../places.json';
 import {moveEye} from './motion.js';
+import {walkRatio,motionBudget} from './walk-quality.js';
 import {loadWorld} from './world.js';
 const $=s=>document.getElementById(s);
 const glyph={
@@ -94,12 +95,16 @@ function scrollToPlace(){
  if(box.left<root.left+4||box.right>root.right-4)nav.scrollTo({left:nav.scrollLeft+box.left+box.width/2-(root.left+root.width/2),behavior:reduced?'instant':'smooth'});
 }
 function schedule(){dirty=true;if(!raf)raf=requestAnimationFrame(draw)}
+const budget=motionBudget(resize);
+const pixelLimit=renderer?Math.min(renderer.capabilities.maxTextureSize,renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE)):4096;
 function resize(){
  let w=innerWidth,h=innerHeight;
  cam.aspect=w/h;
  if(renderer){
-  renderer.setPixelRatio(Math.min(devicePixelRatio,walk?1.25:1.9,Math.sqrt((walk?2000000:4000000)/(w*h))));
-  renderer.setSize(w,h,false);
+  const ratio=walk?walkRatio(w,h,devicePixelRatio,touch,budget.level,pixelLimit):
+   Math.min(devicePixelRatio,1.9,Math.sqrt(4000000/(w*h)));
+  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+   renderer.setDrawingBufferSize(w,h,ratio);
  }
  schedule();
 }
@@ -185,7 +190,7 @@ function render2d(){
 async function go(index,forcePano=false){
  if(index<0||index>=places.length)return;
  const serial=++loadSerial,pt=places[index];
- stop();clearNotice();
+ stop();clearNotice();budget.clear();
  if(forcePano){release();walk=false}
  canvas.setAttribute('aria-label',walk?'第一人称。W 沿准星方向前进，S 后退，A、D 平移，Shift 加速，Esc 释放鼠标。':'校园全景。拖动转向，滚轮缩放。');
  if(walk){
@@ -203,25 +208,29 @@ async function go(index,forcePano=false){
   try{const im=await getPhoto(pt.id);if(serial!==loadSerial)return;showPhoto(im);}
   catch{if(serial!==loadSerial)return;photo=null;canvas.classList.remove('live');alertUser('全景载入失败，点地点重试。');}
  }
- selected=index;history.replaceState(null,'','#'+pt.id);
+ selected=index;
+ const url=new URL(location.href);url.hash=pt.id;
+ if(forcePano&&url.searchParams.get('mode')==='walk')url.searchParams.delete('mode');
+ history.replaceState(null,'',url);
  aim();sticker();resize();
  if(walk||photo)canvas.classList.add('live');
  else{$('anchors').hidden=true;$('status').textContent='静态预览'}
 }
-$('free').onclick=async()=>{
+async function enterWalk(lock){
  if(!renderer||busy)return;
- if(walk){capture();return}
- const serial=++loadSerial;busy=true;$('free').disabled=true;capture();
+ if(walk){if(lock)capture();return}
+ const serial=++loadSerial;busy=true;$('free').disabled=true;if(lock)capture();
  try{
   if(!world){
    alertUser('准备自由行走…',0);
-   world=await loadWorld(n=>{if(serial===loadSerial)alertUser('载入三维模型　'+n+'%',0)});
+   world=await loadWorld(n=>{if(serial===loadSerial)alertUser('载入三维模型　'+n+'%',0)},Math.min(pixelLimit,touch?2048:4096));
   }
   if(serial!==loadSerial)return;
   renderer.shadowMap.needsUpdate=true;walk=true;expand(false);go(selected);
  }catch(e){release();console.error(e);if(serial===loadSerial){hint();alertUser('模型未能载入，请稍后重试。')}}
  finally{busy=false;$('free').disabled=false}
-};
+}
+$('free').onclick=()=>enterWalk(true);
 $('pano').onclick=()=>{expand(true);go(selected,true)};
 function zoom(k){fov=clamp(fov+k,31,94);schedule()}
 $('closer').onclick=()=>zoom(-8);$('further').onclick=()=>zoom(8);$('reset').onclick=()=>{stop();aim()};
@@ -263,6 +272,7 @@ function draw(ms){
  if(dirty||active){
   cam.position.set(walk?eye[0]:0,walk?eye[2]:0,walk?-eye[1]:0);
   cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  if(walk)budget.sample(ms);
   if(renderer&&(walk||photo))renderer.render(walk?world.world:panoScene,cam);
   else if(!renderer)render2d();
   if(photo)moveAnchor();
@@ -297,4 +307,8 @@ if(!document.fullscreenEnabled)$('full').hidden=true;
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('viewer').requestFullscreen()}catch{alertUser('当前浏览器未开放全屏。')}};
 document.onfullscreenchange=()=>{const f=document.fullscreenElement;$('full').innerHTML=svg(f?'exit':'full');$('full').title=f?'退出全屏':'全屏';$('full').setAttribute('aria-label',$('full').title);resize()};
 window.addEventListener('hashchange',()=>go(dataById.get(location.hash.slice(1))??0));
-resize();go(dataById.get(location.hash.slice(1))??0);
+resize();
+go(dataById.get(location.hash.slice(1))??0).then(()=>{
+ // A direct walk link must not request a pointer lock without a user gesture.
+ if(loadSerial===1&&new URLSearchParams(location.search).get('mode')==='walk')enterWalk(false);
+});

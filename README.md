@@ -1,12 +1,12 @@
 # Xinhua-Rebuild
 
-[在线漫游](https://foamfish01.github.io/Xinhua-Rebuild/) · [临街弧墙](https://foamfish01.github.io/Xinhua-Rebuild/#roadbend) · [临街侧门](https://foamfish01.github.io/Xinhua-Rebuild/#sidegate) · [教学楼天井](https://foamfish01.github.io/Xinhua-Rebuild/#court) · [圣功楼](https://foamfish01.github.io/Xinhua-Rebuild/#historic) · [反馈模型偏差](https://github.com/Foamfish01/Xinhua-Rebuild/issues)
+[在线漫游](https://foamfish01.github.io/Xinhua-Rebuild/) · [直接进入自由行走](https://foamfish01.github.io/Xinhua-Rebuild/?mode=walk#gate) · [临街弧墙](https://foamfish01.github.io/Xinhua-Rebuild/#roadbend) · [临街侧门](https://foamfish01.github.io/Xinhua-Rebuild/#sidegate) · [教学楼天井](https://foamfish01.github.io/Xinhua-Rebuild/#court) · [圣功楼](https://foamfish01.github.io/Xinhua-Rebuild/#historic) · [反馈模型偏差](https://github.com/Foamfish01/Xinhua-Rebuild/issues)
 
 ![校园复原鸟瞰](web/art/bird.jpg)
 
 天津市新华中学校园的非官方三维复原。可从正门走进架空廊，右转后看到教学楼天井，也可以查看实验楼、扇形楼、新华楼、体育馆和圣功楼的外观。基于不同时期的画面估建，楼间距、窗列、屋顶及周边街区存在偏差，请勿用作测绘、导航或校方资料。
 
-网页版已更新至 [新华漫游 2.1 · Arc 03 无车版](updates/tour-v2.1.0.md)。基于 [@bigkekn](https://github.com/bigkekn) 在 [PR #1](https://github.com/Foamfish01/Xinhua-Rebuild/pull/1) 贡献的 Arc 工程。原版工程、[2.0 记录](updates/tour-v2.0.0.md)和 Unity 场景保留。
+网页版已更新至 [新华漫游 2.2 · 高清自由行走](updates/tour-v2.2.0.md)。这次沿用 [2.1 的 Arc 03 无车版](updates/tour-v2.1.0.md)，为实时漫游重新烘焙光照并接入材质贴图。模型基于 [@bigkekn](https://github.com/bigkekn) 在 [PR #1](https://github.com/Foamfish01/Xinhua-Rebuild/pull/1) 贡献的 Arc 工程。原版工程、[2.0 记录](updates/tour-v2.0.0.md)和 Unity 场景保留。
 
 ## 打开工程
 
@@ -23,7 +23,7 @@ cd Xinhua-Rebuild
 git lfs pull
 ```
 
-`Unity/Assets/Campus/Campus.fbx` 和 `Blender/Arc` 下的两个模型使用 Git LFS。原版校园与圣功楼的 .blend 文件仍可直接下载。
+`Unity/Assets/Campus/Campus.fbx`、`Blender/Arc` 和 `Blender/Arc03` 下的大型模型使用 Git LFS。原版校园与圣功楼的 .blend 文件仍可直接下载。
 
 ## V5 建模与复核
 
@@ -60,11 +60,31 @@ node --test test/motion.test.js
 npm run build:site
 ```
 
-每次推送到 `main` 都会触发 [GitHub Actions](https://github.com/Foamfish01/Xinhua-Rebuild/actions/workflows/pages.yml) 构建并发布到 [GitHub Pages](https://foamfish01.github.io/Xinhua-Rebuild/)。工作流只取网页及其静态资源，使用 Node.js 24 构建 `build/site`。访问网站无需登录，脚本、模型、光照数据和全景均从本站加载。自由行走第一次加载约需 21 MB（含光照贴图），电脑开启鼠标锁定后可按 Esc 释放。
+每次推送到 `main` 都会触发 [GitHub Actions](https://github.com/Foamfish01/Xinhua-Rebuild/actions/workflows/pages.yml) 构建并发布到 [GitHub Pages](https://foamfish01.github.io/Xinhua-Rebuild/)。工作流只取网页及其静态资源，使用 Node.js 24 构建 `build/site`。访问网站无需登录，脚本、模型、光照数据和全景均从本站加载。首次进入自由行走时，模型、天空、材质和光照资源合计约 28.1 MB（不含当前全景与页面公共资源），电脑开启鼠标锁定后可按 Esc 释放。
 
 如自行部署，可将 `build/site` 放到任意静态网站的子目录。Fork 后使用 GitHub Pages 时，将仓库的 Pages 来源选为 GitHub Actions 后运行 Publish campus tour。
 
-### 从 Arc 更新网页资源
+### 更新 Arc 03 自由行走
+
+先通过 Git LFS 取得 `Blender/Arc03/XinhuaCampus-Arc03.blend`。在仓库根目录按顺序运行以下命令。使用 Blender 5.3、Python 3（NumPy、Pillow、opencv-python）和 Node.js。烘焙阶段仅写入 `build/walk-hd`。导出网格时必须使用同一版本模型生成的 `mapping.npz`。最后两个 Python 脚本会更新 `web/world` 中的行走资源，保留现有全景、天空与视频。
+
+```sh
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/bake_light.py -- --arc03 floor
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/bake_light.py -- --arc03 walls
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/export_web.py -- --arc03
+python tools/pack_light.py --arc03
+python tools/walk_surface.py
+cd web
+npm ci
+node --test test/motion.test.js
+npm run build:site
+```
+
+浏览器以两张 4096 × 4096 光照图还原地面与主要立面的光影。六组法线和粗糙度数据从模型内嵌的原图缩至每层 512 × 512，第七层储存枝叶遮罩。实时计算玻璃反射、表面高光和补充阴影。桌面与触屏设备分别按像素预算绘制，移动时若持续掉帧会分两档降低分辨率，停止后自动恢复。实际清晰度取决于屏幕和 GPU。带 `?mode=walk#court` 的链接可直接进入天井，未启用 WebGL 2 时仍可看全景。
+
+### 旧版 Arc 2.0 资源生成流程
+
+以下命令仅用于复现旧版，运行时请使用对应版本的工作副本。
 
 自动部署使用已导出的网页资源。修改 Blender 工程后，请先重新导出受影响的资源，再把网页资源和模型一起提交。Blender 部分使用 5.3，外部 Python 环境需要 NumPy、Pillow 和 opencv-python。
 

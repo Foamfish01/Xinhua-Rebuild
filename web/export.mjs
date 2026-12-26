@@ -6,7 +6,7 @@ import path from 'node:path';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const dest=path.resolve(here,'../build/site');
 const places=JSON.parse(fs.readFileSync(path.join(here,'places.json'),'utf8'));
-const names=['index.html','viewer.js','ui.css','three-license.txt','tour.mp4','icon.svg','art/school-header.png','world/campus.xh','world/agx.rgb','world/floor.webp','world/walls.webp','world/daylight.webp'];
+const names=['index.html','viewer.js','ui.css','three-license.txt','tour.mp4','icon.svg','art/school-header.png','world/campus.xh','world/detail.png','world/agx.rgb','world/floor.webp','world/walls.webp','world/daylight.webp'];
 for(const {id} of places) {
  if(!/^[a-z0-9-]+$/.test(id))throw new Error('Invalid place ID');
  names.push('art/'+id+'.jpg','world/'+id+'.jpg');
@@ -14,7 +14,9 @@ for(const {id} of places) {
 for (const name of names){
  const target=path.join(dest,name);
  fs.mkdirSync(path.dirname(target),{recursive:true});
- fs.copyFileSync(path.join(here,name),target);
+ const source=path.join(here,name);
+ if(/\.(html|css|txt)$/.test(name))fs.writeFileSync(target,fs.readFileSync(source,'utf8').replaceAll('\r\n','\n'));
+ else fs.copyFileSync(source,target);
 }
 // Refresh the app shell on deploy. Invalidate the large walk download only
 // when the data itself changes, independent of CSS or interaction changes.
@@ -23,7 +25,7 @@ const digest=files=>{
  for(const file of files)hash.update(fs.readFileSync(path.join(dest,file)));
  return hash.digest('hex').slice(0,12);
 };
-const light=digest(names.filter(name=>/\.(xh|webp|rgb)$/.test(name)));
+const light=digest(names.filter(name=>/\.(xh|webp|rgb)$/.test(name)||name==='world/detail.png'));
 const views=digest(names.filter(name=>name.endsWith('.jpg')));
 const index=path.join(dest,'index.html');
 fs.writeFileSync(index,fs.readFileSync(index,'utf8')

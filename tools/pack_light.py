@@ -1,18 +1,22 @@
 """Encode light data after running bake_light.py and panoramas.py -- sky."""
+import sys
+import shutil
 import numpy as np
 import cv2
 from pathlib import Path
 from PIL import Image, ImageFilter
 
 root = Path(__file__).resolve().parents[1]
-src = root / 'build' / 'light'
+hd='--arc03' in sys.argv
+if hd: cv2.setNumThreads(1)
+src = root / 'build' / ('walk-hd' if hd else 'light')
 dst = root / 'web' / 'world'
 dst.mkdir(exist_ok=True, parents=True)
 # A 48^3 RGB LUT with the scene's Blender view and exposure, red changing fastest.
 lut = np.asarray(Image.open(src/'display.png').convert('RGB'))[::-1].copy()
 assert lut.shape == (48, 48*48, 3)
 (dst/'agx.rgb').write_bytes(lut.tobytes())
-Image.open(root/'build'/'sky.jpg').convert('RGB').save(dst/'daylight.webp', quality=91)
+if not hd: Image.open(root/'build'/'sky.jpg').convert('RGB').save(dst/'daylight.webp', quality=91)
 
 def filter_charts(encoded):
     # Filter each wall separately, extending its own border rather than
@@ -24,14 +28,15 @@ def filter_charts(encoded):
             boxes = np.column_stack([np.floor(uv.min(1)), np.ceil(uv.max(1))]).astype(int)
             for x,y,u,v in boxes:
                 crop = encoded[y:v,x:u].copy()
-                smooth = cv2.GaussianBlur(crop,(15,15),3.0)
+                smooth = cv2.GaussianBlur(crop,(5,5),1.02) if hd else cv2.GaussianBlur(crop,(15,15),3.0)
                 # Keep the high contrast between open sky and cast shadow.
                 if min(crop.shape[:2]) >= 6:
                     detail = cv2.medianBlur(crop, 3)
                     detail = cv2.GaussianBlur(detail, (5,5), 1.1)
-                    smooth = cv2.addWeighted(smooth, .79, detail, .21, 0)
-                result[y-3:v+3,x-3:u+3] = cv2.copyMakeBorder(
-                    smooth,3,3,3,3,cv2.BORDER_REPLICATE)
+                    smooth = cv2.addWeighted(smooth, .5 if hd else .79, detail, .5 if hd else .21, 0)
+                pad = 2 if hd else 3
+                result[y-pad:v+pad,x-pad:u+pad] = cv2.copyMakeBorder(
+                    smooth,pad,pad,pad,pad,cv2.BORDER_REPLICATE)
     return result
 
 for name in ['floor','walls']:
@@ -43,9 +48,12 @@ for name in ['floor','walls']:
     rgb = Image.fromarray(encoded[::-1].copy())
     # Suppress isolated high-energy samples without blurring contact shadows.
     if name == 'floor':
-        rgb = Image.blend(rgb, rgb.filter(ImageFilter.MedianFilter(3)), .75)
+        rgb = Image.blend(rgb, rgb.filter(ImageFilter.MedianFilter(3)), .56 if hd else .75)
     else:
         rgb = Image.fromarray(filter_charts(encoded)[::-1].copy())
     path = dst/(name+'.webp')
-    rgb.save(path, quality=90, method=4)
+    rgb.save(path, quality=94 if hd else 90, method=4)
     print(name, rgb.size, path.stat().st_size)
+
+if hd:
+    shutil.copyfile(src/'campus.xh', dst/'campus.xh')

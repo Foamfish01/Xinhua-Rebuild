@@ -4,12 +4,43 @@ import gzip,struct,math,io,json,sys
 from pathlib import Path
 from mathutils import Vector
 root=Path(__file__).resolve().parents[1]
-arc='--arc' in sys.argv
+hd='--arc03' in sys.argv
+arc='--arc' in sys.argv or hd
 src=root/'Blender'/('Arc/XinhuaCampus-Arc.blend' if arc else 'XinhuaCampus.blend')
+if hd:src=root/'Blender'/'Arc03'/'XinhuaCampus-Arc03.blend'
 B.ops.wm.open_mainfile(filepath=str(src),load_ui=False,use_scripts=False)
 s=B.context.scene
 dst=root/'web'/'world';dst.mkdir(exist_ok=True,parents=True)
-light=np.load(root/'build'/'light'/'mapping.npz')
+folder=root/'build'/('walk-hd' if hd else 'light')
+light=np.load(folder/'mapping.npz')
+if hd:
+ dst=folder
+ # Decode physical textures from the actual packed Blender images.
+ (folder/'maps').mkdir(exist_ok=True)
+ families=('ceramic','stucco','stone','metal','asphalt','roof')
+ for family in families:
+  for slot in ('N','R'):
+   im=B.data.images['Arc03_'+family+'_'+slot]
+   assert im.packed_file
+   (folder/'maps'/(family+'_'+slot+'.png')).write_bytes(im.packed_file.data)
+ used={}
+ def finish(m,kind,card):
+  if card and '树皮' not in m.name:return 7
+  if kind==3:return 3
+  if m.name.startswith('03 · 五人制') or '草坪倒伏' in m.name:kind=6
+  if '玻璃' in m.name or 'glazing' in m.name.lower():kind=1
+  if m.name.startswith(('03 · 院前','03 · 沿街地坪')):kind=5
+  if m.name in used:family,rough=used[m.name]
+  else:
+   family=0
+   if m.node_tree:
+    for node in m.node_tree.nodes:
+     if node.type=='TEX_IMAGE' and node.image and node.image.name.startswith('Arc03_'):
+      family=1+families.index(node.image.name.split('_')[1]);break
+   rough=max(0,min(3,round((m.roughness-.2)/.205)))
+   used[m.name]=(family,rough)
+  return kind+family*8+rough*64
+
 batches=[];triangles=0
 if arc:
  sys.path.insert(0,str(root/'tools'))
@@ -91,11 +122,14 @@ for obj in s.objects:
    if m.name.startswith(('花瓣','叶片','巷 • 冬青','巷 • 花瓣')):fl=3
    if m.name.startswith(('地砖','弯道 • 人行道')):fl=5
    if m.name.startswith(('航 • 草坪','航 • 硅PU','航 • 颗粒跑道')):fl=6
+  if hd:fl=finish(m,fl,instances is not None)
   pal.append([*rgb,fl])
  if not pal:pal=[[150,150,150,0]]
  table=np.array(pal,dtype=np.uint8)
  if instances:
-  geom=arc_foliage.simplify(vs.reshape(-1,3),t,ids,[m.name for m in me.materials])
+  geom=arc_foliage.simplify(vs.reshape(-1,3),t,ids,[m.name for m in me.materials],cards=hd)
+  if hd:
+   assert np.count_nonzero(table[geom[2],3]==7)%2==0
   batch(*geom,table,instances=instances)
   continue
  if name.startswith(('Front / fired','East end / solid','Shenggong | rear fired','Entrance vestibule / brick')):
@@ -120,6 +154,9 @@ for obj in s.objects:
   # A mapped loop gets its own UV. Retain indexed sharing everywhere else.
   charts=light[name]
   starts=charts[:,0].astype(np.int32)
+  if hd:
+   assert starts.min()>=0 and starts.max()+3<len(me.loops)
+   assert len(np.unique(starts))==len(starts)
   corners=(starts[:,None]+np.arange(4)).ravel()
   loops=np.empty(len(me.loops),np.int32)
   me.loops.foreach_get('vertex_index',loops)
@@ -144,4 +181,7 @@ places=json.loads((root/'web'/'places.json').read_text('utf8'))
 for v in ([] if arc else places):
  x,y,z=v.get('walk',v['eye'])
  print(v['id'],int(mask[int(645+5*y),int(645+5*x)]))
+if hd:
+ (folder/'materials.json').write_text(json.dumps(used,ensure_ascii=False,indent=1),'utf8')
+ print('Material classes',len(used),'packed surface maps',sum(v[0]>0 for v in used.values()))
 print('tour mesh',len(batches),triangles,(dst/'campus.xh').stat().st_size)

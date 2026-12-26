@@ -4,7 +4,7 @@ import numpy as np
 def plant(mesh):
     return mesh.name.startswith(('枝叶 •', '花序 •', '紫薇 •'))
 
-def simplify(points, faces, colors, names):
+def simplify(points, faces, colors, names, cards=False):
     # Preserve stem connectivity by merging neighbouring branch vertices.
     # Instead of sampling individual leaves (which makes a tree transparent),
     # cluster their actual centres and assign a compact crown to each group.
@@ -34,6 +34,27 @@ def simplify(points, faces, colors, names):
     origin/=counts[:,None]
     rng=np.random.default_rng(99)
     origin+=rng.uniform(-.12,.12,cells.shape)*step
+    # Arc 03 uses three crossed cutouts per crown cluster. Every four vertices
+    # make one card in a stable order, so its UVs can be rebuilt on the client.
+    if cards:
+        theta=rng.uniform(0,2*np.pi,len(cells))
+        u=np.stack([np.cos(theta),np.sin(theta),np.zeros_like(theta)],axis=1)
+        v=np.stack([-np.sin(theta),np.cos(theta),np.zeros_like(theta)],axis=1)
+        z=np.zeros_like(u);z[:,2]=1
+        radius=step*np.clip(.55+.094*np.log2(counts),.69,1.28)
+        points_out=[]
+        for a,b in [(u,z),(v,z),(u,v)]:
+            tilt=rng.uniform(-.4,.4,(len(cells),1))
+            horizontal=a*rng.uniform(.93,1.24,(len(cells),1))
+            vertical=(b+np.cross(a,b)*tilt)*rng.uniform(.78,1.17,(len(cells),1))
+            lower=origin+rng.uniform(-.11,.11,(len(cells),3))*step
+            points_out.append(lower[:,None,:]+radius[:,None,None]*np.stack((
+                -horizontal-vertical,horizontal-vertical,horizontal+vertical,-horizontal+vertical
+            ),axis=1))
+        leaves=np.stack(points_out,axis=1).reshape(-1,3)
+        idx=np.array([[0,1,2],[0,2,3]])[None,:,:]+(len(stem_points)+np.arange(len(cells)*3)*4)[:,None,None]
+        return (np.vstack((stem_points,leaves)).astype('f'),np.vstack((stems,idx.reshape(-1,3))).astype('i'),
+                np.concatenate((stem_ids,np.repeat(colors[~wood][first],6))))
     cone=np.array([[1,0,0],[-.5,.87,0],[-.5,-.87,0],[0,0,.93],[0,0,-.95]])
     radii=step*np.clip(.41+.086*np.log2(counts),.53,1.10)
     spin=rng.uniform(-np.pi,np.pi,len(cells))

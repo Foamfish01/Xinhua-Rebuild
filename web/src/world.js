@@ -4,12 +4,12 @@ import {campusSurfaces} from './motion.js';
 import {daylight} from './daylight.js';
 
 // The binary stores positions relative to each mesh, plus a colour per vertex.
-export async function loadWorld(progress){
+export async function loadWorld(progress,shadowSize=4096){
  const revision=new URL(import.meta.url).searchParams.get('light');
  const key=revision?'?v='+encodeURIComponent(revision):'';
  const [resp,{material,dome,reflect}]=await Promise.all([fetch('world/campus.xh'+key),daylight(key)]);
  if(!resp.ok)throw new Error('World HTTP '+resp.status);
- const length=Number(resp.headers.get('content-length'))||18382515;
+ const length=Number(resp.headers.get('content-length'))||20000000;
  let got=0,last=-1;
  const stream=resp.body.pipeThrough(new TransformStream({transform(b,c){
   got+=b.length;
@@ -21,11 +21,13 @@ export async function loadWorld(progress){
  const {group,passable}=decodeCampus(data,material);
  const world=new T.Scene();
  // Supplemental shading for unmapped foliage, glazing bars and distant geometry.
- const hemi=new T.HemisphereLight(0xdeeefe,0xd4c3b9,1.78);
- const sun=new T.DirectionalLight(0xfff5e7,4.38);
- sun.position.set(-72,182,172);sun.castShadow=true;
- const c=sun.shadow.camera;c.left=c.bottom=-151;c.right=c.top=151;c.near=2;c.far=520;c.updateProjectionMatrix();
- sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.00022;
+ const hemi=new T.HemisphereLight(0xdbeafa,0xe6c9ae,1.43);
+ // Same world-space sunlight as September in the car-free Blender project.
+ const sun=new T.DirectionalLight();
+ sun.color.setRGB(1,.908,.799);sun.intensity=3.52;sun.castShadow=true;
+ sun.position.set(-.657691,.742361,-.127842).multiplyScalar(255);
+ const c=sun.shadow.camera;c.left=c.bottom=-139;c.right=c.top=139;c.near=2;c.far=480;c.updateProjectionMatrix();
+ sun.shadow.mapSize.setScalar(shadowSize);sun.shadow.normalBias=.045;sun.shadow.bias=-.00015;
  world.add(group,hemi,sun,dome);
  return {world,passable,reflect};
 }
@@ -39,8 +41,6 @@ export function decodeCampus(data,material){
  // Skip the legacy ground mask. Camera travel now uses the 3D surfaces.
  let off=16+side*side;
  const group=new T.Group();
- const rgb=new Float32Array(256);
- for(let i=0;i<256;i++)rgb[i]=Math.pow(i/255,2.2);
  for(let k=0;k<count;k++){
   const [nv,tag]=new Uint32Array(data,off,2);off+=8;
   const instanced=arc&&(tag&0x40000000)!==0;
@@ -58,11 +58,19 @@ export function decodeCampus(data,material){
    matrices=new Float32Array(data,off,total*16);off+=matrices.byteLength;
   }
   const pos=new Float32Array(nv*3),col=new Uint8Array(nv*3),shin=new Uint8Array(nv);
+  let cardVertex=0;
   for(let i=0;i<nv;i++){
    pos[i*3]=x+w*q[i]/65535;pos[i*3+1]=z+d*q[i+nv*2]/65535;pos[i*3+2]=-y-h*q[i+nv]/65535;
-   for(let j=0;j<3;j++)col[3*i+j]=Math.round(255*rgb[colors[4*i+j]]);
+   for(let j=0;j<3;j++)col[3*i+j]=colors[4*i+j];
    shin[i]=colors[4*i+3];
+   // Reuse the otherwise empty light UVs on instanced leaf clusters.
+   if(instanced&&shin[i]===7){
+    const corner=cardVertex++%4;
+    light[2*i]=corner===1||corner===2?65535:0;
+    light[2*i+1]=corner>1?65535:0;
+   }
   }
+  if(cardVertex%4)throw Error("Incomplete leaf card");
   // Plant coordinates are local to a reusable, non-blocking decoration.
   if(!matrices)surfaces.add(pos,ix,shin);
   const geom=new T.BufferGeometry();
@@ -71,9 +79,15 @@ export function decodeCampus(data,material){
   geom.setAttribute('surfaceType',new T.BufferAttribute(shin,1));
   geom.setAttribute('lightCoord',new T.BufferAttribute(light,2,true));
   geom.setIndex(new T.BufferAttribute(ix,1));geom.computeBoundingSphere();
+  // A flat-shaded fragment still needs finite normals for the shadow offset.
+  geom.computeVertexNormals();
+  const normals=geom.attributes.normal.array,packed=new Int8Array(normals.length);
+  for(let j=0;j<packed.length;j++)packed[j]=Math.round(normals[j]*127);
+  geom.setAttribute('normal',new T.BufferAttribute(packed,3,true));
   const add=mesh=>{
    mesh.castShadow=w<250&&h<250;
    mesh.receiveShadow=true;
+   if(cardVertex)mesh.customDepthMaterial=material.userData.leafDepth;
    group.add(mesh);
   };
   if(!matrices){add(new T.Mesh(geom,material));continue}
