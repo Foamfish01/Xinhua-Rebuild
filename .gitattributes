@@ -10,3 +10,4 @@ Unity/Assets/Campus/Campus.fbx filter=lfs diff=lfs merge=lfs -text
 *.rgb binary
 Blender/Arc/*.blend filter=lfs diff=lfs merge=lfs -text
 Blender/Arc/*.glb filter=lfs diff=lfs merge=lfs -text
+Blender/Arc03/*.blend filter=lfs diff=lfs merge=lfs -text

@@ -6,14 +6,15 @@
 
 天津市新华中学校园的非官方三维复原。可从正门走进架空廊，右转后看到教学楼天井，也可以查看实验楼、扇形楼、新华楼、体育馆和圣功楼的外观。基于不同时期的画面估建，楼间距、窗列、屋顶及周边街区存在偏差，请勿用作测绘、导航或校方资料。
 
-网页版已更新至 [新华漫游 2.0](updates/tour-v2.0.0.md)。全景、自由行走和门内导览均取自 [@bigkekn](https://github.com/bigkekn) 在 [PR #1](https://github.com/Foamfish01/Xinhua-Rebuild/pull/1) 贡献的 Arc 工程。原版 Blender 工程与 Unity 场景继续保留。
+网页版已更新至 [新华漫游 2.1 · Arc 03 无车版](updates/tour-v2.1.0.md)。基于 [@bigkekn](https://github.com/bigkekn) 在 [PR #1](https://github.com/Foamfish01/Xinhua-Rebuild/pull/1) 贡献的 Arc 工程。原版工程、[2.0 记录](updates/tour-v2.0.0.md)和 Unity 场景保留。
 
 ## 打开工程
 
+- **本版 Blender 5.3**　用 Git LFS 下载 [XinhuaCampus-Arc03.blend](Blender/Arc03/XinhuaCampus-Arc03.blend)，按 F12 查看材质与光照。
 - **原版 Blender 5.3**　直接打开 `Blender/XinhuaCampus.blend`。场景选择“漫游 | 正门右转进天井”，进入相机视图播放时间线。圣功楼单体见 `Blender/Shenggong.blend`。
-- **[新华楼与圣功楼 · 临街弧墙版](Blender/Arc/README.md)**　打开 `Blender/Arc/XinhuaCampus-Arc.blend` 查看网页版所用场景。另附独立的铁门与弧墙 GLB。
+- **[新华楼与圣功楼 · 临街弧墙版](Blender/Arc/README.md)**　打开 `Blender/Arc/XinhuaCampus-Arc.blend` 查看 2.0 版场景。另附独立的铁门与弧墙 GLB。
 - **Unity 2022.3.62f3c1**　使用 Git LFS 克隆仓库后，在 Unity Hub 中打开 `Unity`，运行 `Assets/XinhuaCampus.unity`。按 P 播放或停止漫游，Z、X、C、J 对应架空入口、廊内、天井和回望。左右方括号切换 32 个视角，WASD 移动，Q/E 升降，按住右键转向。
-- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十二处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑上移动鼠标转头，W 沿准星方向前进，S 反向后退，A 和 D 沿视野左右平移。抬头或低头再按 W 就能改变高度，按住 Shift 加速。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒导览。
+- **浏览器**　默认展示 Blender Cycles 全景。拖动环顾，点缩略图切换十二处地点。选择「自由行走」进入第一人称，中心准星指向视线方向。电脑上移动鼠标转头，W 沿准星方向前进，S 反向后退，A 和 D 沿视野左右平移。抬头或低头再按 W 就能改变高度，按住 Shift 加速。按 Esc 释放鼠标后切换地点，点击画面重新锁定。触屏使用摇杆和滑动转向。在不支持 WebGL 2 的设备上仍能体验全景和 23 秒静帧导览。
 
 ```sh
 git lfs install

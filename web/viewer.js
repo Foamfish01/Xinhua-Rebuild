@@ -3859,17 +3859,7 @@ void main() {
  vec3 V=normalize(cameraPosition-P);
  vec3 albedo=diffuseColor.rgb;
  vec3 lighting=outgoingLight;
- // Cycles floor sampling plane is 256 metres wide; Y in Blender points to -Z.
- vec2 groundUV=.5+vec2(P.x,-P.z)/256.;
- if(P.y<.153 && N.y>.55 && all(lessThan(abs(groundUV-.5),vec2(.5)))){
-   vec3 irradiance=texture2D(xhGround,groundUV).rgb;
-   lighting=albedo*max(4.*irradiance*irradiance,vec3(.045,.059,.078));
- }else if(atlas.x>0.){
-   // Filter inside the padded chart only. Deeper mips would sample other faces.
-   vec3 irradiance=texture2D(xhWalls,atlas).rgb;
-   vec3 bounce=4.*irradiance*irradiance;
-   lighting=albedo*max(bounce,vec3(.095,.121,.153));
- }
+ // Arc 03 uses live shadows. The Arc 2 atlas contains parked vehicles.
  int kind=int(finish+.5);
  vec2 plane=vec2(dot(P.xz,normalize(vec2(-N.z,N.x)+vec2(.0001))),P.y);
  if(abs(N.y)>.71)plane=vec2(.796*P.x-.605*P.z,-.605*P.x-.796*P.z);

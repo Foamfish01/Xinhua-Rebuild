@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#103d40">
-<title>新华漫游 · 天津市新华中学</title>
+<title>新华漫游 Arc 03 · 天津市新华中学</title>
 <meta name="description" content="从校门到天井，在十二处全景与自由行走中，探索这座用 Blender 重建的天津市新华中学。非官方开源预览。">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="ui.css">
@@ -16,7 +16,7 @@
 <canvas id="scene" tabindex="0" aria-label="校园三维视图。拖动画面转向，滚轮缩放。"></canvas>
 <div id="shade"></div>
 <header>
- <div class="brand"><span class="crest"><img src="art/school-header.png" width="576" height="49" alt="天津市新华中学校徽" draggable="false"></span><div><b>天津市新华中学</b><small>校园漫游 Arc · 非官方预览</small></div></div>
+ <div class="brand"><span class="crest"><img src="art/school-header.png" width="576" height="49" alt="天津市新华中学校徽" draggable="false"></span><div><b>天津市新华中学</b><small>校园漫游 Arc 03 · 无车版</small></div></div>
  <div class="modes glass" role="group" aria-label="游览方式">
   <button id="pano" aria-pressed="true" data-icon="pano">全景</button>
   <button id="free" aria-pressed="false" data-icon="walk">自由行走</button>
@@ -37,7 +37,7 @@
  <div class="caption">
   <div class="place"><h1 id="place" aria-live="polite">正门</h1><span id="status">全景载入中</span></div>
   <div class="buttons">
-   <button id="tour" class="glass" data-icon="play">门内漫游<span>00:23</span></button>
+   <button id="tour" class="glass" data-icon="play">校园导览<span>00:23</span></button>
    <button id="collapse" class="round glass" data-icon="tiles" aria-expanded="true" aria-controls="spots" aria-label="收起地点栏" title="显示或收起地点"></button>
   </div>
  </div>
@@ -48,15 +48,15 @@
  <dl>
   <dt data-icon="pano">全景浏览</dt><dd>拖动环顾四周，滚轮或双指缩放。点画面中的圆点或下方缩略图换景，也可以用左右方向键切换地点。</dd>
   <dt data-icon="walk">自由行走</dt><dd>点击画面锁定鼠标，移动鼠标转头。W 沿准星方向前进，S 反向后退，A、D 向视野左、右平移。按住 Shift 加速，按 Esc 释放鼠标。触屏用摇杆移动，滑动转向。</dd>
-  <dt data-icon="play">门内漫游</dt><dd>跟随 23 秒连续镜头，从正门进校，右转穿过架空廊，走进教学楼天井。</dd>
+  <dt data-icon="play">校园导览</dt><dd>用 23 秒浏览七处无车版模型视角，查看正门、图书馆、教学楼和运动场。</dd>
  </dl>
- <p>本项目为非官方开源三维复原。全景与短片由 Blender Cycles 渲染。自由行走使用同一模型和 Cycles 烘焙的光照，玻璃反射和细部材质作了简化。场景按不同时期的影像估建，仅供浏览。</p>
+ <p>本项目为非官方开源三维复原。全景与短片由 Blender Cycles 渲染。自由行走使用同一版模型导出的轻量网格与实时日照，玻璃反射和细部材质作了简化。场景按不同时期的影像估建，仅供浏览。</p>
  <footer><a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener">GitHub 开源仓库</a><a href="three-license.txt" target="_blank" rel="noopener">Three.js</a></footer>
  <p class="contribution">发起与维护 · 2026届 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">@ Foamfish01</a><br>Arc 版建模贡献 · <a href="https://github.com/bigkekn" target="_blank" rel="noopener noreferrer">@bigkekn</a></p>
 </dialog>
-<dialog id="film" aria-labelledby="filmTitle"><div class="modalhead"><h2 id="filmTitle">从正门到天井</h2><button data-close data-icon="close" aria-label="关闭漫游"></button></div>
+<dialog id="film" aria-labelledby="filmTitle"><div class="modalhead"><h2 id="filmTitle">校园掠影</h2><button data-close data-icon="close" aria-label="关闭漫游"></button></div>
 <video id="movie" controls playsinline preload="none" src="tour.mp4" poster="art/arcade.jpg"></video>
-<div class="filmfoot"><span>Blender 渲染 · 23 秒</span><button id="toCourt">去天井看看</button></div>
+<div class="filmfoot"><span>Blender 静帧导览 · 23 秒</span><button id="toCourt">去天井看看</button></div>
 </dialog>
 <noscript>请启用 JavaScript 体验全景。也可以<a href="tour.mp4">直接播放漫游视频</a>。</noscript>
 </main>
