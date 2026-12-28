@@ -68,7 +68,7 @@ def bb(b,x,y,z,w,d,h,m,a=0):b.box(*uv(x,y),z,w,d,h,m,axis+a)
 def pipe(b,p,q,r,m,k=8):b.rod(xyz(*p),xyz(*q),r,m,k)
 def up(b,p,z,h,w,m,k=16):b.rod((*p,z),(*p,h),w,m,k)
 def quad(b,vs,m):b.mesh(vs,[(0,1,2,3)],m)
-def frame(b,a,c,n,f,h,lo=0,kind=0):
+def frame(b,a,c,n,f,h,lo=0,kind=0,arched=False):
  pt,bx,ang,l=basis(a,c)
  if n<1 or l<1:return
  w=l/n;fh=(h-lo)/f
@@ -76,11 +76,13 @@ def frame(b,a,c,n,f,h,lo=0,kind=0):
   u=w*(i+.5)
   for j in range(f):
    z=lo+(j+.52)*fh;ww=w*(.7 if kind!=1 else .58);wh=fh*(.48 if kind==0 else .53)
-   bx(b,u,-.043,z,ww+.19,.15,wh+.18,grey if kind==0 else cool)
-   bx(b,u,-.134,z,ww,.06,wh,pick(panes))
-   for k in (-1,1):bx(b,u+k*ww*.173,-.189,z,.078,.10,wh,cool)
-   bx(b,u,-.2,z+wh*.23,ww,.058,.054,cool)
-   bx(b,u,-.188,z-.5*wh-.06,ww+.34,.34,.114,rim)
+   pane=pick(panes)
+   if not (arched and j==f-1):
+    bx(b,u,-.043,z,ww+.19,.15,wh+.18,grey if kind==0 else cool)
+    bx(b,u,-.134,z,ww,.06,wh,pane)
+    for k in (-1,1):bx(b,u+k*ww*.173,-.189,z,.078,.10,wh,cool)
+    bx(b,u,-.2,z+wh*.23,ww,.058,.054,cool)
+    bx(b,u,-.188,z-.5*wh-.06,ww+.34,.34,.114,rim)
    if kind==1 and j in (1,3) and i%3!=0:
     bx(b,u+.32,-.399,z-.5*wh-.34,.8,.46,.53,cool)
     bx(b,u+.32,-.64,z-.5*wh-.34,.64,.034,.35,grey)
@@ -1840,19 +1842,85 @@ def central():
  b.done()
  for name in (A,E,F):
   for ob in groups[name].objects:ob.matrix_world=tr@ob.matrix_world
+def west_street_bay(b, a, q, index, count, last_return):
+ # The bow and its two straight returns share the same sill and spring line.
+ pt, box, _, length = basis(a, q)
+ pitch = length / count
+ u = pitch * (index + .5)
+ width = pitch * .62
+ radius = width / 2
+ spring = 15.32
+ rise = .76
+ sill = 12.98
+
+ # Return the backing into the masonry and seat the jambs on the sill.
+ box(b, u, -.128, 12.895, width + .35, .32, .19, rim)
+ box(b, u, -.08, 14.15, width + .22, .20, 2.38, cap)
+ box(b, u, -.196, 14.151, width, .046, 2.338, panes[1])
+ for sign in (-1, 1):
+  box(b, u + sign * (radius + .055), -.173, 14.15, .11, .19, 2.36, rim)
+
+ # Profile the head and its stone surround with a shared elliptical curve.
+ steps = 28
+ curve = [(cos(pi * k / steps), sin(pi * k / steps)) for k in range(steps + 1)]
+ def point(x, depth, z):
+  return (*pt(u + x, -depth), z)
+
+ def crown(offset, depth):
+  return [point((radius + offset) * x, depth, spring + (rise + offset) * z)
+          for x, z in curve]
+
+ ring = steps + 1
+ strips = [(k, k + ring, k + 1 + ring, k + 1) for k in range(steps)]
+ inner = crown(0, .218)
+ b.mesh([point(0, .218, spring)] + inner, [(0, k + 1, k + 2) for k in range(steps)], panes[1])
+ # The outer reveal extends behind the wall, closing the side view.
+ b.mesh(crown(.11, .27) + crown(.11, -.02), strips, cap)
+ b.mesh(inner + crown(0, .27), strips, cap)
+ b.mesh(crown(0, .27) + crown(.11, .27), strips, rim)
+ box(b, u, -.265, spring + rise + .09, .24, .13, .29, rim)
+ box(b, u, -.24, 15.22, width, .065, .069, rim)
+ for sign in (-1, 1):
+  height = spring + rise * sqrt(1 - .39 ** 2) - sill
+  box(b, u + sign * radius * .39, -.24, sill + height / 2, .063, .065, height, cool)
+
+ # One column per bay boundary, including the end of the final return.
+ for x in ([index * pitch, length] if index == count - 1 and last_return else [index * pitch]):
+  center = pt(x, -.116)
+  up(b, center, 12.49, 16.76, .118, rim, 16)
+  for z, r, height in ((12.58, .174, .16), (12.71, .143, .1),
+                       (16.53, .139, .09), (16.65, .173, .16)):
+   up(b, center, z - height / 2, z + height / 2, r, cap, 16)
+
+ # Recessed courses in the panel between the second and third rows.
+ panel_width = pitch * .58 + .19
+ box(b, u, -.042, 8.034, panel_width, .11, 1.62, cap)
+ half, height = panel_width / 2, .81
+ for outer, inner in ((0, .09), (.112, .19)):
+  lip = inner - outer
+  for sign in (-1, 1):
+   box(b, u + sign * (half - outer - lip / 2), -.107, 8.034,
+       lip, .02, 2 * (height - outer), cool)
+   box(b, u, -.107, 8.034 + sign * (height - outer - lip / 2),
+       2 * (half - inner), .02, lip, cool)
+ box(b, u, -.107, 8.034, panel_width - .424, .02, 1.196, cool)
+
 def west():
  b=Batch('West | short return and straight east range',WEST)
  p=[(x+1.1,y-.77) for x,y in poly(74)];p=p if area(p)>0 else p[::-1]
  wallbox(b,p,.03,17.02,rim,roof)
  for z in (4,12.31,16.93,17.43):loop(b,p,z,.45,.4,cap)
- for a,q in zip(p,p[1:]+p[:1]):
+ for side,(a,q) in enumerate(zip(p,p[1:]+p[:1])):
   dist=math.dist(a,q)
-  if dist<4:continue
-  frame(b,a,q,max(1,round(dist/3.4)),4,15.94,kind=1)
+  # The five short west facets each take one bay too; do not skip turns <4 m.
+  frame(b,a,q,max(1,round(dist/3.4)),4,15.94,kind=1,arched=side<=6)
   pt,bx,ang,l=basis(a,q)
   count=max(1,round(l/3.4))
   for i in range(count):
    bx(b,i*l/count,-.21,8.12,.59,.47,7.84,red)
+   if side<=6:
+    west_street_bay(b,a,q,i,count,side==6)
+    continue
    u=(i+.5)*l/count;w=l/count*.62
    bx(b,u,-.341,14.301,w+.31,.2,2.61,cap)
    bx(b,u,-.464,14.31,w,.128,2.3,panes[1])
